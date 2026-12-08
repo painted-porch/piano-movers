@@ -183,6 +183,7 @@ class MarcusBoard:
     def __init__(self, client: ToolClient, project_id: str, world_id: str = "world",
                  log: Callable[[dict[str, Any]], None] | None = None) -> None:
         self.client, self.project_id, self.world_id, self.log = client, project_id, world_id, log
+        self.opened = 0
 
     def _call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
         begun = time.perf_counter()
@@ -203,10 +204,11 @@ class MarcusBoard:
             raise BoardError(f"register_agent refused {agent}: {reply}")
 
     def open_grip(self, place: int) -> None:
-        """Add a grip card for a free place."""
+        """Add a grip card for a free place; every card gets its own number, since names must differ."""
+        self.opened += 1
         reply = self._call("create_tasks", {
             "project_id": self.project_id,
-            "tasks": [{"name": f"Grip the load at place {place}",
+            "tasks": [{"name": f"Grip {self.opened}: hold the load at place {place}",
                        "description": f"Hold the load at place {place} and carry it.",
                        "type": GRIP_TYPE, "inputs": {"place": place}}]})
         if reply.get("success") is not True:

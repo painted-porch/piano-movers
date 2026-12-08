@@ -50,11 +50,15 @@ class TurnRunner:
         Seeds the world's arrivals.
     turn_seconds : float
         The length of a turn.
+    agent_boards : dict[str, AntBoard] or None
+        A board per agent (each on its own session); by default every agent
+        uses ``board``, which the world always uses.
     """
 
     def __init__(self, world: World, board: AntBoard, agents: list[str], decide: Decide, seed: int,
-                 turn_seconds: float = 1.0) -> None:
+                 turn_seconds: float = 1.0, agent_boards: dict[str, AntBoard] | None = None) -> None:
         self.world, self.board, self.agents, self.decide = world, board, agents, decide
+        self.agent_boards = agent_boards or {}
         self.dt = turn_seconds
         self.rng = np.random.default_rng(seed)
         self.grips: dict[str, Grip] = {}
@@ -62,6 +66,10 @@ class TurnRunner:
         self.knocked: set[int] = set()
         self.turn_number = 0
         self.decisions = 0
+
+    def _board(self, agent: str) -> AntBoard:
+        """Return the board an agent uses."""
+        return self.agent_boards.get(agent, self.board)
 
     def turn(self) -> None:
         """Play one turn (see the module's description)."""
@@ -73,7 +81,7 @@ class TurnRunner:
                 self.opened.add(place)
         for agent in self.agents:
             if agent not in self.grips:
-                grip = self.board.pull_grip(agent)
+                grip = self._board(agent).pull_grip(agent)
                 if grip is not None:
                     self.grips[agent] = grip
                     self.opened.discard(grip.place)
@@ -83,18 +91,19 @@ class TurnRunner:
             self.board.post_felt(place, Felt(self.turn_number, None if knocked else w.sense(place), knocked))
         self.knocked.clear()
         for agent, grip in list(self.grips.items()):
-            felt = self.board.read_felt(agent, grip.place)
+            mine = self._board(agent)
+            felt = mine.read_felt(agent, grip.place)
             if felt is None:
                 continue
             if felt.knocked_off or felt.sense is None:
-                self.board.close_grip(agent, grip)
+                mine.close_grip(agent, grip)
                 del self.grips[agent]
                 continue
             action = self.decide(agent, felt.sense)
             self.decisions += 1
-            self.board.post_action(agent, grip, Posted(agent, self.turn_number, action))
+            mine.post_action(agent, grip, Posted(agent, self.turn_number, action))
             if action.kind == "let_go":
-                self.board.close_grip(agent, grip)
+                mine.close_grip(agent, grip)
                 del self.grips[agent]
         posted = self.board.read_actions(sorted(w.holders))
         for place in list(w.holders):
