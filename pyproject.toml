@@ -8,6 +8,7 @@ dependencies = ["numpy", "scipy", "matplotlib", "box2d"]
 [tool.pytest.ini_options]
 markers = ["unit: fast isolated test", "slow: takes more than a second"]
 testpaths = ["tests"]
+filterwarnings = ["ignore:builtin type Swig:DeprecationWarning", "ignore:builtin type swigvarlink:DeprecationWarning"]
 
 [tool.ruff]
 line-length = 110
