@@ -29,7 +29,7 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
-from step2_ant_count import DURATION, SIZES, summarise  # type: ignore[import-not-found]
+from step2_ant_count import DURATION, SIZES, summarise
 
 from piano_movers.ants import Colony
 
