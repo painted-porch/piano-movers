@@ -138,3 +138,21 @@ class TestKeepSites:
         plain = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=4).run(5.0).array()
         kept = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=4, keep_sites=True).run(5.0).array()
         assert np.array_equal(plain, kept, equal_nan=True)
+
+
+class TestScale:
+    """Test suite for the physics engine's length unit."""
+
+    def test_small_load_defaults_to_millimetres(self) -> None:
+        """Without a scale, the small load runs in millimetres (10 units per cm)."""
+        assert Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=1).scale == 10.0
+
+    def test_scale_can_be_set_to_centimetres(self) -> None:
+        """A scale of 1 runs the small load in centimetres."""
+        assert Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=1, scale=1.0).scale == 1.0
+
+    def test_scale_does_not_change_open_space_speed_much(self) -> None:
+        """In open space, with no walls for the skin to touch, the unit barely changes the motion."""
+        mm = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=5).run(30.0).array()
+        cm = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=5, scale=1.0).run(30.0).array()
+        assert np.hypot(cm[:, 4], cm[:, 5]).mean() == pytest.approx(np.hypot(mm[:, 4], mm[:, 5]).mean(), rel=0.2)

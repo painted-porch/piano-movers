@@ -305,6 +305,11 @@ class Colony:
     keep_sites : bool
         When True, every sample also stores each site's role and pulling angle
         (``self.sites``), for drawing the ants.
+    scale : float or None
+        Physics-engine units per centimetre. By default 1 for the large load
+        and 10 (millimetres) for the small one, so both sit in the size range
+        Box2D is built for; Box2D adds a 0.01-unit skin around every shape,
+        which is 0.1 mm at scale 1 and 0.01 mm at scale 10.
     record_every : float
         Seconds between recorded samples.
     """
@@ -312,10 +317,10 @@ class Colony:
     def __init__(self, load: Load, params: Params, seed: int, board: Board | None = None,
                  start: tuple[float, float, float] = (0.0, 0.0, 0.0), target: tuple[float, float] = (1.0, 0.0),
                  max_step: float = 0.005, record_every: float = 0.1, relax: float = 0.1,
-                 keep_sites: bool = False) -> None:
+                 keep_sites: bool = False, scale: float | None = None) -> None:
         self.load, self.p, self.board = load, params, board
         self.rng = np.random.default_rng(seed)
-        self.scale = 1.0 if load.length >= 5 else 10.0
+        self.scale = scale if scale is not None else (1.0 if load.length >= 5 else 10.0)
         self.mass = params.gamma_lin * params.f0 * params.n_max * relax
         self._c_lin = self._c_rot = 0.0
         self.max_step, self.record_every = max_step, record_every
