@@ -89,7 +89,7 @@ def main() -> int:
             arrays[f"{condition}|{o['seed']}|samples"] = o["samples"]
             arrays[f"{condition}|{o['seed']}|states"] = o["states"]
     explains = all(r["within_15"] for r in rows)
-    part = all(r["share_of_gap_closed"] >= 0.5 for r in rows)
+    part = all(float(r["share_of_gap_closed"]) >= 0.5 for r in rows)  # type: ignore[arg-type]
     verdict = "explains" if explains else ("explains part" if part else "does not explain")
     result = {"seconds": round(time.time() - begun, 1), "checkpoints": rows, "verdict": verdict,
               "solved": {c: int(sum(bool(o["solved"]) for o in outcomes if o["condition"] == c))
