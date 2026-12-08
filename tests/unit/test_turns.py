@@ -75,3 +75,39 @@ class TestQuietPolling:
         runner.turn()
         pulls_with_none_open = board.calls
         assert pulls_with_none_open < 40
+
+
+class TestBatchedDecisions:
+    """Test suite for asking a turn's holding agents together."""
+
+    def test_batch_is_asked_once_per_turn(self) -> None:
+        """With a batch decider, each turn's decisions come from one call to it."""
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=6)
+        batches: list[int] = []
+
+        def batch(asks):  # type: ignore[no-untyped-def]
+            batches.append(len(asks))
+            return [Action("hold") for _ in asks]
+
+        runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], rule_agents(6), seed=6,
+                            decide_batch=batch)
+        for _ in range(60):
+            runner.turn()
+        assert batches and sum(batches) == runner.decisions
+
+    def test_no_answer_keeps_the_previous_action(self) -> None:
+        """An agent with no readable answer posts nothing, so its ant goes on as before."""
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=7)
+        answers = iter([Action("pull", 20.0)] + [None] * 10_000)
+
+        def batch(asks):  # type: ignore[no-untyped-def]
+            return [next(answers) for _ in asks]
+
+        runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], rule_agents(7), seed=7,
+                            decide_batch=batch)
+        while runner.decisions == 0:
+            runner.turn()
+        place = next(iter(world.holders))
+        for _ in range(3):
+            runner.turn()
+        assert world.pull_angle_deg(place) == pytest.approx(20.0) and runner.unanswered > 0

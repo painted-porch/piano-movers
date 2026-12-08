@@ -30,6 +30,8 @@ from piano_movers.board import AntBoard, Felt, Grip, Posted
 from piano_movers.world import Action, GripSense, World
 
 Decide = Callable[[str, GripSense], Action]
+#: Asks a turn's holding agents together; ``None`` for an agent means no readable answer.
+DecideBatch = Callable[[list[tuple[str, GripSense]]], list[Action | None]]
 
 
 class TurnRunner:
@@ -53,12 +55,20 @@ class TurnRunner:
     agent_boards : dict[str, AntBoard] or None
         A board per agent (each on its own session); by default every agent
         uses ``board``, which the world always uses.
+    decide_batch : DecideBatch or None
+        When given, a turn's holding agents are asked together through it (an
+        AI colony asks them at the same time) instead of one by one through
+        ``decide``. An agent answered with ``None`` posts no action, so its
+        ant goes on doing what it was doing.
     """
 
     def __init__(self, world: World, board: AntBoard, agents: list[str], decide: Decide, seed: int,
-                 turn_seconds: float = 1.0, agent_boards: dict[str, AntBoard] | None = None) -> None:
+                 turn_seconds: float = 1.0, agent_boards: dict[str, AntBoard] | None = None,
+                 decide_batch: DecideBatch | None = None) -> None:
         self.world, self.board, self.agents, self.decide = world, board, agents, decide
         self.agent_boards = agent_boards or {}
+        self.decide_batch = decide_batch
+        self.unanswered = 0
         self.dt = turn_seconds
         self.rng = np.random.default_rng(seed)
         self.grips: dict[str, Grip] = {}
@@ -82,9 +92,9 @@ class TurnRunner:
         # Only as many idle agents ask as there are open cards: an ask that finds nothing
         # still costs the kernel a call and a log line (marcus #1028).
         idle = [a for a in self.agents if a not in self.grips]
-        asks = len(self.opened)
+        wanted = len(self.opened)
         start = self.turn_number % max(1, len(idle))
-        for agent in (idle[start:] + idle[:start])[:asks]:
+        for agent in (idle[start:] + idle[:start])[:wanted]:
             grip = self._board(agent).pull_grip(agent)
             if grip is not None:
                 self.grips[agent] = grip
@@ -94,6 +104,7 @@ class TurnRunner:
             knocked = place in self.knocked
             self.board.post_felt(place, Felt(self.turn_number, None if knocked else w.sense(place), knocked))
         self.knocked.clear()
+        asks: list[tuple[str, GripSense]] = []
         for agent, grip in list(self.grips.items()):
             mine = self._board(agent)
             felt = mine.read_felt(agent, grip.place)
@@ -103,8 +114,19 @@ class TurnRunner:
                 mine.close_grip(agent, grip)
                 del self.grips[agent]
                 continue
-            action = self.decide(agent, felt.sense)
+            asks.append((agent, felt.sense))
+        answers: list[Action | None]
+        if self.decide_batch is not None:
+            answers = self.decide_batch(asks) if asks else []
+        else:
+            answers = [self.decide(agent, sense) for agent, sense in asks]
+        for (agent, _sense), action in zip(asks, answers, strict=True):
             self.decisions += 1
+            if action is None:
+                self.unanswered += 1
+                continue
+            grip = self.grips[agent]
+            mine = self._board(agent)
             mine.post_action(agent, grip, Posted(agent, self.turn_number, action))
             if action.kind == "let_go":
                 mine.close_grip(agent, grip)
