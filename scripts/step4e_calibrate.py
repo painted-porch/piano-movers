@@ -4,7 +4,7 @@ Calibration 4e: tune the damping per carrier against the paper's Fig. S8, as the
 Nine settings (linear damping divided by 1.5, 2 or 3; angular by 1.5, 2.5 or
 4), each run for 20 attempts of each size on the skirted loads (seeds 1001 to
 1020) for up to 900 simulated seconds. The chosen setting minimises the sum of
-squared log ratios between four measures and Fig. S4's simulation targets
+squared log ratios between four measures and Fig. S8's simulation targets
 (plan in the lab notebook, M-0036).
 
 Usage
