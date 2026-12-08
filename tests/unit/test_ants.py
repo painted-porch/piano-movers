@@ -156,3 +156,26 @@ class TestScale:
         mm = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=5).run(30.0).array()
         cm = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=5, scale=1.0).run(30.0).array()
         assert np.hypot(cm[:, 4], cm[:, 5]).mean() == pytest.approx(np.hypot(mm[:, 4], mm[:, 5]).mean(), rel=0.2)
+
+
+class TestChoices:
+    """Test suite for the options covering choices the paper's text leaves open."""
+
+    def test_defaults_are_unchanged(self) -> None:
+        """By default an ant is picked to switch in proportion to its rate, and a lifter keeps its angle."""
+        colony = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=1)
+        assert (colony.switch_pick, colony.lifter_faces_out) == ("rate", False)
+
+    def test_lifters_face_out_when_asked(self) -> None:
+        """With lifter_faces_out, every lifter's angle from the outward normal is zero."""
+        from piano_movers.ants import LIFTER
+
+        colony = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=6, lifter_faces_out=True)
+        colony.run(60.0)
+        assert np.all(colony.phi[colony.role == LIFTER] == 0.0)
+
+    def test_uniform_switch_changes_the_run(self) -> None:
+        """Picking the switching ant uniformly gives a different run from the same seed."""
+        plain = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=7).run(60.0).array()
+        uniform = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=7, switch_pick="uniform").run(60.0).array()
+        assert not np.array_equal(plain, uniform, equal_nan=True)

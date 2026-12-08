@@ -65,10 +65,17 @@ PATH_CAP, TIME_CAP = 420.0, 4 * 3600.0
 KEEP_EVERY = 5
 
 
-def attempt(condition: str, seed: int) -> dict[str, object]:
-    """Run one attempt and return its outcome and a thinned record of it."""
+def attempt(condition: str, seed: int, options: dict[str, object] | None = None,
+            start: tuple[float, float, float] | None = None) -> dict[str, object]:
+    """
+    Run one attempt and return its outcome and a thinned record of it.
+
+    ``options`` are passed to :class:`Colony` and ``start`` replaces the
+    default starting pose; with neither, this is exactly step 4's attempt.
+    """
     board, load, params, r_av = CONDITIONS[condition]
-    colony = Colony(load, params, seed=seed, board=board, start=(board.slit1 / 2, board.breadth / 2, 0.0))
+    begin = start if start is not None else (board.slit1 / 2, board.breadth / 2, 0.0)
+    colony = Colony(load, params, seed=seed, board=board, start=begin, **(options or {}))  # type: ignore[arg-type]
     path, seen, solved = 0.0, 0, False
     h = STATES.index("h")
     while not solved and path < PATH_CAP and colony.t < TIME_CAP:

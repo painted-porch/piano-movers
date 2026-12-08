@@ -310,6 +310,13 @@ class Colony:
         and 10 (millimetres) for the small one, so both sit in the size range
         Box2D is built for; Box2D adds a 0.01-unit skin around every shape,
         which is 0.1 mm at scale 1 and 0.01 mm at scale 10.
+    switch_pick : str
+        How the uninformed ant that switches roles is picked: ``"rate"`` (in
+        proportion to its own switching rate, the Gillespie rule for Eq. 6)
+        or ``"uniform"`` (uniformly, as the text literally says).
+    lifter_faces_out : bool
+        When True, an ant that becomes a lifter turns to face straight out
+        from the load; by default it keeps the angle it last pulled at.
     record_every : float
         Seconds between recorded samples.
     """
@@ -317,9 +324,13 @@ class Colony:
     def __init__(self, load: Load, params: Params, seed: int, board: Board | None = None,
                  start: tuple[float, float, float] = (0.0, 0.0, 0.0), target: tuple[float, float] = (1.0, 0.0),
                  max_step: float = 0.005, record_every: float = 0.1, relax: float = 0.1,
-                 keep_sites: bool = False, scale: float | None = None) -> None:
+                 keep_sites: bool = False, scale: float | None = None, switch_pick: str = "rate",
+                 lifter_faces_out: bool = False) -> None:
         self.load, self.p, self.board = load, params, board
         self.rng = np.random.default_rng(seed)
+        if switch_pick not in ("rate", "uniform"):
+            raise ValueError(f"switch_pick must be 'rate' or 'uniform', not {switch_pick!r}")
+        self.switch_pick, self.lifter_faces_out = switch_pick, lifter_faces_out
         self.scale = scale if scale is not None else (1.0 if load.length >= 5 else 10.0)
         self.mass = params.gamma_lin * params.f0 * params.n_max * relax
         self._c_lin = self._c_rot = 0.0
@@ -486,10 +497,17 @@ class Colony:
             offsets, _normals, velocities, angle = self._kinematics()
             sig = float(self._pull_directions(angle)[i] @ (self._gamma() * velocities[i]))
             self.role[i] = PULLER if self.rng.random() < puller_probability(sig, p) else LIFTER
+            if self.role[i] == LIFTER and self.lifter_faces_out:
+                self.phi[i] = 0.0
             name = "forget"
         elif kind == 2:
-            i = int(self.rng.choice(uninformed, p=switch_each / switch_each.sum()))
+            if self.switch_pick == "uniform":
+                i = int(self.rng.choice(uninformed))
+            else:
+                i = int(self.rng.choice(uninformed, p=switch_each / switch_each.sum()))
             self.role[i] = LIFTER if self.role[i] == PULLER else PULLER
+            if self.role[i] == LIFTER and self.lifter_faces_out:
+                self.phi[i] = 0.0
             name = "switch"
         elif kind == 3:
             self.role[int(self.rng.choice(uninformed))] = EMPTY
