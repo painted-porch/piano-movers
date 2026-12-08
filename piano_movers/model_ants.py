@@ -1,0 +1,114 @@
+"""
+AI ants: a turn's holding agents asked through a language model, at the same time, under a spending cap.
+
+Each agent is asked with the fixed instructions of :mod:`piano_movers.ant_brain`
+and told only what its own grip senses. Before a turn's calls are made, each
+reserves its worst case (the prompt's characters taken as tokens at two
+characters a token, plus the full output allowance); if the reserves would pass
+the cap, no call is made and :class:`BudgetSpent` stops the run. Afterwards
+each call is charged what its usage says it cost. Every call is written to the
+record: who, what it was told, its answer, the action read, tokens, dollars and
+time.
+"""
+
+from __future__ import annotations
+
+import json
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
+from pathlib import Path
+from typing import Any
+
+from piano_movers.ant_brain import SYSTEM, parse_action, turn_prompt
+from piano_movers.world import Action, GripSense
+
+
+class BudgetSpent(RuntimeError):
+    """The next calls could take spending past the cap; the run must stop."""
+
+
+class ModelAnts:
+    """
+    Ask holding agents through a model.
+
+    Parameters
+    ----------
+    client : Any
+        A provider client with ``messages.create`` (``anthropic.Anthropic``).
+    model : str
+        The model to ask.
+    price : tuple[float, float]
+        Dollars per million input and output tokens.
+    max_tokens : int
+        The output allowance of one call.
+    cap_usd : float
+        The run's spending limit.
+    record : Path
+        Where every call is written, one JSON line each.
+    """
+
+    def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
+                 record: Path) -> None:
+        self.client, self.model, self.price, self.max_tokens = client, model, price, max_tokens
+        self.cap_usd, self.record = cap_usd, record
+        self.spent = 0.0
+        self.calls = 0
+        self.turn = 0
+        self._lock = threading.Lock()
+
+    def worst(self, prompt: str) -> float:
+        """Return the most one call with this prompt can cost."""
+        return ((len(SYSTEM) + len(prompt)) / 2 * self.price[0] + self.max_tokens * self.price[1]) / 1e6
+
+    def decide_batch(self, asks: list[tuple[str, GripSense]]) -> list[Action | None]:
+        """
+        Ask every agent of a turn at once and return their actions.
+
+        Raises
+        ------
+        BudgetSpent
+            When the turn's worst case would pass the cap; no call is made.
+        """
+        self.turn += 1
+        prompts = [turn_prompt(sense) for _, sense in asks]
+        reserve = sum(self.worst(p) for p in prompts)
+        if self.spent + reserve > self.cap_usd:
+            raise BudgetSpent(f"${self.spent:.4f} spent; the next {len(asks)} calls could cost ${reserve:.4f}")
+        with ThreadPoolExecutor(max_workers=max(1, len(asks))) as pool:
+            return list(pool.map(self._ask, asks, prompts))
+
+    def _ask(self, ask: tuple[str, GripSense], prompt: str) -> Action | None:
+        """Ask one agent; record the call; return its action or ``None``."""
+        agent, sense = ask
+        begun = time.perf_counter()
+        row: dict[str, Any] = {"turn": self.turn, "agent": agent, "model": self.model, "sense": asdict(sense),
+                               "prompt": prompt}
+        try:
+            reply = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=SYSTEM,
+                                                messages=[{"role": "user", "content": prompt}])
+        except Exception as error:  # noqa: BLE001 - a failed call is a turn with no answer, charged its worst case
+            with self._lock:
+                self.spent += self.worst(prompt)
+                self.calls += 1
+            row.update(ok=False, error=str(error), usd=self.worst(prompt))
+            self._write(row)
+            return None
+        text = "".join(str(getattr(b, "text", "")) for b in reply.content if getattr(b, "type", "") == "text")
+        tin, tout = int(reply.usage.input_tokens), int(reply.usage.output_tokens)
+        usd = (tin * self.price[0] + tout * self.price[1]) / 1e6
+        action = parse_action(text)
+        with self._lock:
+            self.spent += usd
+            self.calls += 1
+        row.update(ok=True, answer=text.strip(), action=None if action is None else [action.kind, action.angle_deg],
+                   input_tokens=tin, output_tokens=tout, usd=usd, stop_reason=getattr(reply, "stop_reason", None),
+                   ms=round((time.perf_counter() - begun) * 1000, 1))
+        self._write(row)
+        return action
+
+    def _write(self, row: dict[str, Any]) -> None:
+        """Append one call to the record."""
+        with self._lock, self.record.open("a") as sink:
+            sink.write(json.dumps(row) + "\n")

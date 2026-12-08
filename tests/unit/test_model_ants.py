@@ -1,0 +1,67 @@
+"""
+Unit tests for AI ants asked through a model, with a fake client (no network, no spend).
+"""
+
+import json
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+from piano_movers.model_ants import BudgetSpent, ModelAnts
+from piano_movers.world import Action, GripSense
+
+pytestmark = pytest.mark.unit
+
+SENSE = GripSense("one side of the long bar", 0.0, 1.0, 2.0, False, None, 20.0, None)
+
+
+class FakeClient:
+    """A stand-in for the provider client that returns a fixed answer."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.messages = SimpleNamespace(create=self.create)
+        self.calls = 0
+
+    def create(self, **_: object) -> SimpleNamespace:
+        self.calls += 1
+        return SimpleNamespace(content=[SimpleNamespace(type="text", text=self.text)],
+                               usage=SimpleNamespace(input_tokens=700, output_tokens=100), stop_reason="end_turn")
+
+
+def ants(tmp_path: Path, text: str = "ACTION: PULL 10", cap: float = 1.0) -> ModelAnts:
+    """Return model ants with a fake client and a record file."""
+    return ModelAnts(FakeClient(text), model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=cap,
+                     record=tmp_path / "calls.jsonl")
+
+
+class TestModelAnts:
+    """Test suite for ModelAnts."""
+
+    def test_answers_become_actions(self, tmp_path: Path) -> None:
+        """Each readable answer becomes that agent's action."""
+        assert ants(tmp_path).decide_batch([("a", SENSE), ("b", SENSE)]) == [Action("pull", 10.0)] * 2
+
+    def test_unreadable_answer_is_none(self, tmp_path: Path) -> None:
+        """An answer with no ACTION line gives no action."""
+        assert ants(tmp_path, text="hmm").decide_batch([("a", SENSE)]) == [None]
+
+    def test_spend_is_counted_from_usage(self, tmp_path: Path) -> None:
+        """Spend adds each call's real cost: 700 in and 100 out at $2 and $10 per million is $0.0024."""
+        brain = ants(tmp_path)
+        brain.decide_batch([("a", SENSE)])
+        assert brain.spent == pytest.approx(0.0024)
+
+    def test_stops_before_a_call_that_could_pass_the_cap(self, tmp_path: Path) -> None:
+        """When the worst case of the next calls would pass the cap, no call is made and the run is told to stop."""
+        brain = ants(tmp_path, cap=0.005)
+        with pytest.raises(BudgetSpent):
+            brain.decide_batch([("a", SENSE)] * 3)
+
+    def test_every_call_is_recorded(self, tmp_path: Path) -> None:
+        """Every decision is written to the record with what was asked and answered."""
+        brain = ants(tmp_path)
+        brain.decide_batch([("a", SENSE)])
+        row = json.loads((tmp_path / "calls.jsonl").read_text().splitlines()[0])
+        assert row["agent"] == "a" and row["action"] == ["pull", 10.0] and "prompt" in row
