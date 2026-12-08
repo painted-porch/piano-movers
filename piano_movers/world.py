@@ -112,6 +112,9 @@ class GripSense:
         from straight out of the load.
     felt_speed_mm_s : float
         How fast the load moves at its grip.
+    felt_force_f0 : float
+        How hard the load tugs at its grip, in units of one ant's pull: the
+        local force signal of Eq. 2, gamma times the local velocity.
     near_wall : bool
         Whether its place is close enough to a wall to be crushed.
     exit_angle_deg : float or None
@@ -126,6 +129,7 @@ class GripSense:
     where: str
     felt_angle_deg: float
     felt_speed_mm_s: float
+    felt_force_f0: float
     near_wall: bool
     exit_angle_deg: float | None
     holding_seconds: float
@@ -230,7 +234,8 @@ class World:
             d = self.colony._target_direction(offsets[site])
             exit_angle = math.degrees(math.atan2(n[0] * d[1] - n[1] * d[0], n @ d))
         pulling = self.pull_angle_deg(site) if self.colony.role[site] == PULLER else None
-        return GripSense(describe_site(self.load, self.params.n_max, site), felt, speed * 10.0, near,
+        force = self.colony._gamma() * speed / self.params.f0
+        return GripSense(describe_site(self.load, self.params.n_max, site), felt, speed * 10.0, force, near,
                          exit_angle, held, pulling)
 
     def pose(self) -> tuple[float, float, float]:

@@ -20,8 +20,46 @@ import math
 
 import numpy as np
 
-from piano_movers.ants import puller_probability
-from piano_movers.world import Action, World
+from piano_movers.ants import Params, puller_probability
+from piano_movers.world import Action, GripSense, World
+
+
+def rule_decide(sense: GripSense, p: Params, rng: np.random.Generator, dt: float) -> Action:
+    """
+    Return the model ant's choice for one turn, from what it senses and nothing else.
+
+    Parameters
+    ----------
+    sense : GripSense
+        What the ant senses at its grip.
+    p : Params
+        The model's rates and individuality parameter.
+    rng : np.random.Generator
+        The ant's random choices.
+    dt : float
+        The turn's length in seconds.
+
+    Returns
+    -------
+    Action
+        Pull toward the gap while it knows the way; otherwise let go, hold or
+        pull as the model's rates and Eq. 14 give. A holding ant's pull is
+        taken as straight out (it senses no other angle of its own).
+    """
+    if sense.exit_angle_deg is not None:
+        return Action("pull", sense.exit_angle_deg)
+    if rng.random() < 1 - math.exp(-p.k_off * dt):
+        return Action("let_go")
+    facing = sense.pulling_angle_deg if sense.pulling_angle_deg is not None else 0.0
+    signal = sense.felt_force_f0 * p.f0 * math.cos(math.radians(sense.felt_angle_deg - facing))
+    if sense.felt_speed_mm_s <= 0:
+        signal = 0.0
+    if rng.random() >= puller_probability(signal, p):
+        return Action("hold")
+    turn_now = sense.pulling_angle_deg is None or rng.random() < 1 - math.exp(-p.k_orient * dt)
+    if turn_now and sense.felt_speed_mm_s > 0:
+        return Action("pull", sense.felt_angle_deg)
+    return Action("pull", facing)
 
 
 class RuleTurns:
@@ -44,23 +82,8 @@ class RuleTurns:
         self.count = 0
 
     def decide(self, site: int) -> Action:
-        """Return the rule's action for the ant at a place."""
-        p, w = self.world.params, self.world
-        sense = w.sense(site)
-        if sense.exit_angle_deg is not None:
-            return Action("pull", sense.exit_angle_deg)
-        if self.rng.random() < 1 - math.exp(-p.k_off * self.dt):
-            return Action("let_go")
-        _, _, velocities, angle = w.colony._kinematics()
-        pull_dir = w.colony._pull_directions(angle)[site]
-        signal = float(pull_dir @ (w.colony._gamma() * velocities[site]))
-        if self.rng.random() >= puller_probability(signal, p):
-            return Action("hold")
-        current = sense.pulling_angle_deg
-        turn_now = current is None or self.rng.random() < 1 - math.exp(-p.k_orient * self.dt)
-        if turn_now and sense.felt_speed_mm_s > 0:
-            return Action("pull", sense.felt_angle_deg)
-        return Action("pull", current if current is not None else 0.0)
+        """Return the rule's action for the ant at a place, from what it senses there only."""
+        return rule_decide(self.world.sense(site), self.world.params, self.rng, self.dt)
 
     def turn(self) -> list[tuple[int, str]]:
         """
