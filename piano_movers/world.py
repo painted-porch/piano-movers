@@ -130,6 +130,8 @@ class GripSense:
         the arena, degrees counter-clockwise from the nest's direction (+x).
     view : dict or None
         With a wider view: what every ant is shown this turn (:meth:`World.view`).
+    place : int or None
+        With a wider view: its own place, so it can find itself in the view.
     """
 
     where: str
@@ -142,6 +144,7 @@ class GripSense:
     pulling_angle_deg: float | None
     facing_world_deg: float | None = None
     view: dict[str, Any] | None = None
+    place: int | None = None
 
 
 class World:
@@ -246,7 +249,7 @@ class World:
             return own
         _, normals, _, _ = self.colony._kinematics()
         facing = math.degrees(math.atan2(normals[site][1], normals[site][0]))
-        return replace(own, facing_world_deg=facing, view=self.view(vision))
+        return replace(own, facing_world_deg=facing, view=self.view(vision), place=site)
 
     def view(self, vision: str) -> dict[str, Any] | None:
         """

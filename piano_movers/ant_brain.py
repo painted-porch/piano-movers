@@ -91,7 +91,8 @@ def _view_lines(sense: GripSense) -> list[str]:
     for ant in view["ants"]:
         doing = (f"pulling toward {ant['pulling_toward_deg']:+.0f} degrees" if ant["pulling_toward_deg"] is not None
                  else "holding without pulling")
-        lines.append(f"- ant at {ant['where']} (x = {ant['at_cm'][0]:.2f}, y = {ant['at_cm'][1]:.2f}): {doing}")
+        you = " (you)" if ant["place"] == sense.place else ""
+        lines.append(f"- ant at {ant['where']}{you} (x = {ant['at_cm'][0]:.2f}, y = {ant['at_cm'][1]:.2f}): {doing}")
     if "arena" in view:
         arena, shape = view["arena"], view["load_shape"]
         lines.append(f"The arena is {arena['across_cm']:.2f} cm across (y from 0 to {arena['across_cm']:.2f}).")

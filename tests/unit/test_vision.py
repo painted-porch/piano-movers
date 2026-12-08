@@ -70,3 +70,12 @@ class TestPrompts:
     def test_grip_turn_prompt_is_unchanged(self, world: World) -> None:
         """At the grip setting the turn prompt has no view in it."""
         assert "The load's centre" not in turn_prompt(world.sense(0))
+
+
+class TestYou:
+    """Test suite for an ant finding itself in the shared view."""
+
+    def test_own_entry_is_marked(self, world: World) -> None:
+        """In the list of holding ants, the ant's own entry is marked as itself."""
+        prompt = turn_prompt(world.sense(7, vision="load"))
+        assert sum("(you)" in line for line in prompt.splitlines()) == 1
