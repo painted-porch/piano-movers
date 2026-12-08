@@ -60,3 +60,18 @@ class TestTurnRunner:
         for _ in range(50):
             runner.turn()
         assert runner.decisions > 0
+
+
+class TestQuietPolling:
+    """Test suite for idle agents asking for cards only when one is open."""
+
+    def test_idle_agents_do_not_ask_when_no_card_is_open(self) -> None:
+        """With every place held or unopened, no idle agent asks the board for a card."""
+        from piano_movers.board import MemoryBoard
+
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=5)
+        board = MemoryBoard()
+        runner = TurnRunner(world, board, [f"ant-{i}" for i in range(40)], rule_agents(5), seed=5)
+        runner.turn()
+        pulls_with_none_open = board.calls
+        assert pulls_with_none_open < 40

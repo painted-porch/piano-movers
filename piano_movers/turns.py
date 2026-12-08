@@ -79,13 +79,17 @@ class TurnRunner:
             if place not in self.opened and self.rng.random() < 1 - math.exp(-p.k_on * self.dt):
                 self.board.open_grip(place)
                 self.opened.add(place)
-        for agent in self.agents:
-            if agent not in self.grips:
-                grip = self._board(agent).pull_grip(agent)
-                if grip is not None:
-                    self.grips[agent] = grip
-                    self.opened.discard(grip.place)
-                    w.attach(grip.place, agent)
+        # Only as many idle agents ask as there are open cards: an ask that finds nothing
+        # still costs the kernel a call and a log line (marcus #1028).
+        idle = [a for a in self.agents if a not in self.grips]
+        asks = len(self.opened)
+        start = self.turn_number % max(1, len(idle))
+        for agent in (idle[start:] + idle[:start])[:asks]:
+            grip = self._board(agent).pull_grip(agent)
+            if grip is not None:
+                self.grips[agent] = grip
+                self.opened.discard(grip.place)
+                w.attach(grip.place, agent)
         for place in list(w.holders) + sorted(self.knocked):
             knocked = place in self.knocked
             self.board.post_felt(place, Felt(self.turn_number, None if knocked else w.sense(place), knocked))

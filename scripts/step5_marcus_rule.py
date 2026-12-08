@@ -30,6 +30,7 @@ from marcus_toolkit.client import MarcusMCPClient
 from step4_puzzle import CONDITIONS
 
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
+from piano_movers.logs import stow_logs
 from piano_movers.rule_turns import rule_decide
 from piano_movers.states import STATES, state_arrays
 from piano_movers.turns import TurnRunner
@@ -122,6 +123,7 @@ def main() -> int:
         (args.out / "turns.json").write_text(json.dumps(per_turn))
     finally:
         srv.stop()
+        stow_logs(args.checkout, args.out, since=begun)
         (args.out / "calls.jsonl").write_text("\n".join(json.dumps(c) for c in calls))
     (args.out / "results.json").write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
