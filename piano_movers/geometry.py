@@ -259,6 +259,10 @@ ANT_SIM_SMALL = Board("ant small (sim)", "cm", 2.410, 0.470, 1.615, 2.395, 0.028
 ANT_SIM_SMALL_LOAD = Load(length=1.19, width=0.065, long_bar=0.565, short_bar=0.265)
 ANT_SIM_LARGE = Board("ant large (sim)", "cm", 19.210, 3.690, 12.920, 19.160, 0.290)
 ANT_SIM_LARGE_LOAD = Load(length=9.59, width=0.59, long_bar=4.59, short_bar=2.19)
+#: Supplementary Table S2, simulated ants, "with skirt": the load grown by a thin rim standing in for the
+#: ants' bodies (10% of an ant's length), which the paper uses for its finite-size corrected simulations.
+ANT_SIM_SMALL_SKIRT_LOAD = Load(length=1.2137, width=0.0887, long_bar=0.5887, short_bar=0.2887)
+ANT_SIM_LARGE_SKIRT_LOAD = Load(length=9.6137, width=0.6137, long_bar=4.6137, short_bar=2.2370)
 
 #: Supplementary Table S1, the boards of the experiments.
 ANT_SMALL = Board("ant small", "cm", 2.39, 0.47, 1.63, 2.36, 0.03)

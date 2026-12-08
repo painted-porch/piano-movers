@@ -63,3 +63,14 @@ class TestLoad:
         """Arrays of poses give arrays of points."""
         points = world_points(ANT_LARGE_LOAD, np.zeros(5), np.zeros(5), np.linspace(0, 1, 5))
         assert points["L1"][0].shape == (5,)
+
+
+class TestSkirt:
+    """Test suite for the skirted loads of Table S2."""
+
+    def test_skirt_grows_every_dimension(self) -> None:
+        """The skirted large load is larger in every dimension than the plain one."""
+        from piano_movers.geometry import ANT_SIM_LARGE_LOAD, ANT_SIM_LARGE_SKIRT_LOAD
+
+        assert all(getattr(ANT_SIM_LARGE_SKIRT_LOAD, f) > getattr(ANT_SIM_LARGE_LOAD, f)
+                   for f in ("length", "width", "long_bar", "short_bar"))
