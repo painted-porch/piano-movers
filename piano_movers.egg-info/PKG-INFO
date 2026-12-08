@@ -1,0 +1,9 @@
+Metadata-Version: 2.4
+Name: piano-movers
+Version: 0.1.0
+Summary: A rebuild of the ant and human piano-movers puzzle of Dreyer et al. (PNAS 2025)
+Requires-Python: >=3.11
+Requires-Dist: numpy
+Requires-Dist: scipy
+Requires-Dist: matplotlib
+Requires-Dist: box2d
