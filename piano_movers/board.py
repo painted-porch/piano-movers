@@ -75,28 +75,33 @@ class AntBoard(Protocol):
     def close_grip(self, agent: str, grip: Grip) -> None: ...
 
 
+#: Marks start with a word, so the text is not bare JSON: the kernel's tool layer parses any
+#: argument that looks like JSON into an object and then refuses it as not a string.
+FELT_PREFIX, ACT_PREFIX = "felt ", "act "
+
+
 def encode_felt(felt: Felt) -> str:
     """Return a felt mark as the text a board stores."""
-    return json.dumps({"turn": felt.turn, "knocked_off": felt.knocked_off,
+    return FELT_PREFIX + json.dumps({"turn": felt.turn, "knocked_off": felt.knocked_off,
                        "sense": asdict(felt.sense) if felt.sense is not None else None})
 
 
 def decode_felt(text: str) -> Felt:
     """Return a felt mark from its stored text."""
-    data = json.loads(text)
+    data = json.loads(text.removeprefix(FELT_PREFIX))
     sense = GripSense(**data["sense"]) if data.get("sense") else None
     return Felt(int(data["turn"]), sense, bool(data.get("knocked_off")))
 
 
 def encode_posted(posted: Posted) -> str:
     """Return an action mark as the text a board stores."""
-    return json.dumps({"agent": posted.agent, "turn": posted.turn, "kind": posted.action.kind,
+    return ACT_PREFIX + json.dumps({"agent": posted.agent, "turn": posted.turn, "kind": posted.action.kind,
                        "angle_deg": posted.action.angle_deg})
 
 
 def decode_posted(text: str) -> Posted:
     """Return an action mark from its stored text."""
-    data = json.loads(text)
+    data = json.loads(text.removeprefix(ACT_PREFIX))
     return Posted(str(data["agent"]), int(data["turn"]), Action(str(data["kind"]), float(data["angle_deg"])))
 
 
@@ -193,7 +198,7 @@ class MarcusBoard:
                       "ms": round((time.perf_counter() - begun) * 1000, 1),
                       "ok": reply is not None and reply.get("success") is not False})
         if reply is None:
-            raise BoardError(f"{tool}: no readable reply")
+            raise BoardError(f"{tool}: no readable reply ({getattr(self.client, 'last_error', '')})")
         return reply
 
     def register(self, agent: str, role: str = "ant") -> None:
@@ -206,11 +211,11 @@ class MarcusBoard:
     def open_grip(self, place: int) -> None:
         """Add a grip card for a free place; every card gets its own number, since names must differ."""
         self.opened += 1
-        reply = self._call("create_tasks", {
-            "project_id": self.project_id,
-            "tasks": [{"name": f"Grip {self.opened}: hold the load at place {place}",
-                       "description": f"Hold the load at place {place} and carry it.",
-                       "type": GRIP_TYPE, "inputs": {"place": place}}]})
+        spec = {"name": f"Grip {self.opened}: hold the load at place {place}",
+                "description": f"Hold the load at place {place} and carry it.",
+                "task_type": GRIP_TYPE, "inputs": {"place": place}}
+        reply = self._call("create_tasks", {"task_description": spec["description"], "project_id": self.project_id,
+                                            "options": {"path": "direct", "tasks": [spec]}})
         if reply.get("success") is not True:
             raise BoardError(f"create_tasks refused a grip for place {place}: {reply}")
 

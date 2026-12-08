@@ -66,3 +66,13 @@ class TestMemoryBoard:
         board.post_action("ant-1", grip, Posted("ant-1", 3, Action("let_go")))
         board.close_grip("ant-1", grip)
         assert board.read_actions([6])[6].action == Action("let_go")
+
+
+class TestNotBareJson:
+    """Test suite for marks the kernel will accept as plain strings."""
+
+    def test_marks_do_not_start_as_json(self) -> None:
+        """A stored mark does not begin with a brace, so the kernel keeps it as text."""
+        felt = encode_felt(Felt(1, SENSE))
+        act = encode_posted(Posted("ant-1", 1, Action("hold")))
+        assert not felt.startswith("{") and not act.startswith("{")

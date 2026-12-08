@@ -71,7 +71,7 @@ def main() -> int:
             admin, name="piano-movers-rule-ants",
             description="A T-shaped load to carry out of a three-room puzzle.",
             tasks=[{"name": "Grip 0: hold the load at place 0", "description": "Hold the load at place 0.",
-                    "type": GRIP_TYPE, "inputs": {"place": 0}}],
+                    "task_type": GRIP_TYPE, "inputs": {"place": 0}}],
             project_root=args.out / "project-root", task_type_registrations=GRIP_REGISTRATION)
         world_board = MarcusBoard(admin, seeded.project_id, log=calls.append)
         world_board.register("world", role="world")
