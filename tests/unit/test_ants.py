@@ -122,3 +122,19 @@ class TestPhysics:
             colony._push(0.005)
         expected = pull / (LARGE.gamma_lin * LARGE.f0 * 60)
         assert np.array(colony.body.linearVelocity) == pytest.approx(expected, rel=0.02, abs=1e-3)
+
+
+class TestKeepSites:
+    """Test suite for recording each site's role, for drawing."""
+
+    def test_keep_sites_stores_one_snapshot_per_sample(self) -> None:
+        """With keep_sites, there is one role-and-angle snapshot for every recorded sample."""
+        colony = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=3, keep_sites=True)
+        trace = colony.run(2.0).array()
+        assert len(colony.sites) == len(trace)
+
+    def test_keeping_sites_does_not_change_the_run(self) -> None:
+        """Recording the sites leaves the run itself unchanged for the same seed."""
+        plain = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=4).run(5.0).array()
+        kept = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=4, keep_sites=True).run(5.0).array()
+        assert np.array_equal(plain, kept, equal_nan=True)

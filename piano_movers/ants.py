@@ -302,13 +302,17 @@ class Colony:
     relax : float
         Seconds for the load to settle to its pulled speed with every site
         taken; sets the load's mass, which the paper does not give.
+    keep_sites : bool
+        When True, every sample also stores each site's role and pulling angle
+        (``self.sites``), for drawing the ants.
     record_every : float
         Seconds between recorded samples.
     """
 
     def __init__(self, load: Load, params: Params, seed: int, board: Board | None = None,
                  start: tuple[float, float, float] = (0.0, 0.0, 0.0), target: tuple[float, float] = (1.0, 0.0),
-                 max_step: float = 0.005, record_every: float = 0.1, relax: float = 0.1) -> None:
+                 max_step: float = 0.005, record_every: float = 0.1, relax: float = 0.1,
+                 keep_sites: bool = False) -> None:
         self.load, self.p, self.board = load, params, board
         self.rng = np.random.default_rng(seed)
         self.scale = 1.0 if load.length >= 5 else 10.0
@@ -321,6 +325,8 @@ class Colony:
         self.phi = np.zeros(params.n_max)
         self.t = 0.0
         self.trace = Trace()
+        self.keep_sites = keep_sites
+        self.sites: list[tuple[NDArray[np.int8], NDArray[np.float64]]] = []
         self._next_record = 0.0
         self.world = Box2D.b2World(gravity=(0, 0), doSleep=False)
         self.body = self._make_load(start)
@@ -536,6 +542,8 @@ class Colony:
 
     def _record(self) -> None:
         """Store one sample of the load's motion and the ants on it."""
+        if self.keep_sites:
+            self.sites.append((self.role.copy(), self.phi.copy()))
         _offsets, _, velocities, angle = self._kinematics()
         pulling = (self.role == PULLER) | (self.role == INFORMED)
         order = order_parameter(self._pull_directions(angle)[pulling], velocities[pulling])
