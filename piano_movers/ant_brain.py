@@ -29,7 +29,7 @@ You cannot see, hear or talk to the other ants, and you cannot see the walls or 
 
 Directions are in degrees counter-clockwise from straight out from the food at your place, as seen from above: 0 is straight out, 52 is as far one way as you can pull, -52 as far the other way.
 
-Each second, choose what to do for the next second. End your answer with one line in exactly one of these forms:
+Each second, choose what to do for the next second. Think briefly, in at most two short sentences, then end your answer with one line in exactly one of these forms:
 ACTION: PULL <degrees>
 ACTION: HOLD
 ACTION: LET GO"""

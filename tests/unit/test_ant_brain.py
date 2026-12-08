@@ -64,3 +64,11 @@ class TestReadingAnswers:
     def test_no_action_line_is_unreadable(self) -> None:
         """An answer with no ACTION line cannot be read."""
         assert parse_action("I think I should pull a bit.") is None
+
+
+class TestBrevity:
+    """Test suite for the shortened instructions."""
+
+    def test_system_asks_for_brief_reasoning(self) -> None:
+        """The ant is asked to think in at most two short sentences before its action line."""
+        assert "at most two short sentences" in SYSTEM
