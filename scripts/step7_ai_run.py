@@ -148,7 +148,7 @@ def main() -> int:
                 if where == h:
                     stopped_by = "solved"
                     break
-        states = []
+        states: list[str] = []
         for line in (args.out / "turns.jsonl").read_text().splitlines():
             s = json.loads(line)["state"]
             if s and (not states or states[-1] != s):
