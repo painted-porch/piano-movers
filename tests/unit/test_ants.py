@@ -179,3 +179,26 @@ class TestChoices:
         plain = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=7).run(60.0).array()
         uniform = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=7, switch_pick="uniform").run(60.0).array()
         assert not np.array_equal(plain, uniform, equal_nan=True)
+
+
+class TestFinePath:
+    """Test suite for path length summed at every physics step."""
+
+    def test_fine_path_is_off_by_default(self) -> None:
+        """Without fine_path_r_av, no fine path is kept."""
+        assert Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=1).fine_path is None
+
+    def test_fine_path_is_at_least_the_sampled_path(self) -> None:
+        """Summing at every step can only add the wiggles that 0.1 s samples skip."""
+        from piano_movers.states import path_length
+
+        colony = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=8, fine_path_r_av=0.92)
+        rows = colony.run(30.0).array()
+        coarse = path_length(rows[:, 1:4], 0.92, 1.0)
+        assert colony.fine_path is not None and colony.fine_path >= coarse - 1e-9
+
+    def test_fine_path_does_not_change_the_run(self) -> None:
+        """Keeping a fine path leaves the motion unchanged for the same seed."""
+        plain = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=9).run(10.0).array()
+        fine = Colony(ANT_SIM_SMALL_LOAD, SMALL, seed=9, fine_path_r_av=0.92).run(10.0).array()
+        assert np.array_equal(plain, fine, equal_nan=True)

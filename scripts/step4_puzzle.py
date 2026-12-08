@@ -92,8 +92,9 @@ def attempt(condition: str, seed: int, options: dict[str, object] | None = None,
             seen += 1
     samples = colony.trace.array()
     states = state_arrays(board, load, samples[:, 1], samples[:, 2], samples[:, 3])
+    fine = None if colony.fine_path is None else colony.fine_path / board.d_cor
     return {"condition": condition, "seed": seed, "solved": solved, "path_dcor": path, "seconds": colony.t,
-            "samples": samples[::KEEP_EVERY], "states": states[::KEEP_EVERY]}
+            "fine_path_dcor": fine, "samples": samples[::KEEP_EVERY], "states": states[::KEEP_EVERY]}
 
 
 def stretches_in_a(samples: np.ndarray, states: np.ndarray, r_av: float, d_cor: float) -> tuple[list[float], list[float]]:

@@ -317,6 +317,10 @@ class Colony:
     lifter_faces_out : bool
         When True, an ant that becomes a lifter turns to face straight out
         from the load; by default it keeps the angle it last pulled at.
+    fine_path_r_av : float or None
+        When given, ``self.fine_path`` sums the load's path (Eq. 2, in cm,
+        not yet divided by d_cor) at every physics step with this rav, as
+        well as the 0.1 s samples recording it. Off by default.
     record_every : float
         Seconds between recorded samples.
     """
@@ -325,7 +329,7 @@ class Colony:
                  start: tuple[float, float, float] = (0.0, 0.0, 0.0), target: tuple[float, float] = (1.0, 0.0),
                  max_step: float = 0.005, record_every: float = 0.1, relax: float = 0.1,
                  keep_sites: bool = False, scale: float | None = None, switch_pick: str = "rate",
-                 lifter_faces_out: bool = False) -> None:
+                 lifter_faces_out: bool = False, fine_path_r_av: float | None = None) -> None:
         self.load, self.p, self.board = load, params, board
         self.rng = np.random.default_rng(seed)
         if switch_pick not in ("rate", "uniform"):
@@ -341,6 +345,8 @@ class Colony:
         self.phi = np.zeros(params.n_max)
         self.t = 0.0
         self.trace = Trace()
+        self.fine_path_r_av = fine_path_r_av
+        self.fine_path: float | None = 0.0 if fine_path_r_av is not None else None
         self.keep_sites = keep_sites
         self.sites: list[tuple[NDArray[np.int8], NDArray[np.float64]]] = []
         self._next_record = 0.0
@@ -530,7 +536,13 @@ class Colony:
         end = self.t + duration
         while self.t < end - 1e-12:
             step = min(self.max_step, end - self.t)
+            if self.fine_path is not None:
+                before = self.pose()
             self._push(step)
+            if self.fine_path is not None and self.fine_path_r_av is not None:
+                after = self.pose()
+                self.fine_path += math.sqrt((after[0] - before[0]) ** 2 + (after[1] - before[1]) ** 2
+                                            + (self.fine_path_r_av * (after[2] - before[2])) ** 2)
             self.t += step
             if self.board is not None:
                 self._drop_near_walls()
