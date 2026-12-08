@@ -55,6 +55,10 @@ class TurnRunner:
     agent_boards : dict[str, AntBoard] or None
         A board per agent (each on its own session); by default every agent
         uses ``board``, which the world always uses.
+    vision : str
+        What every ant is shown besides its own grip: ``"grip"``, ``"load"``
+        or ``"board"`` (:meth:`piano_movers.world.World.view`); the view
+        travels inside each felt mark, so it adds no marks or reads.
     decide_batch : DecideBatch or None
         When given, a turn's holding agents are asked together through it (an
         AI colony asks them at the same time) instead of one by one through
@@ -64,10 +68,11 @@ class TurnRunner:
 
     def __init__(self, world: World, board: AntBoard, agents: list[str], decide: Decide, seed: int,
                  turn_seconds: float = 1.0, agent_boards: dict[str, AntBoard] | None = None,
-                 decide_batch: DecideBatch | None = None) -> None:
+                 decide_batch: DecideBatch | None = None, vision: str = "grip") -> None:
         self.world, self.board, self.agents, self.decide = world, board, agents, decide
         self.agent_boards = agent_boards or {}
         self.decide_batch = decide_batch
+        self.vision = vision
         self.unanswered = 0
         self.dt = turn_seconds
         self.rng = np.random.default_rng(seed)
@@ -102,7 +107,8 @@ class TurnRunner:
                 w.attach(grip.place, agent)
         for place in list(w.holders) + sorted(self.knocked):
             knocked = place in self.knocked
-            self.board.post_felt(place, Felt(self.turn_number, None if knocked else w.sense(place), knocked))
+            sense = None if knocked else w.sense(place, self.vision)
+            self.board.post_felt(place, Felt(self.turn_number, sense, knocked))
         self.knocked.clear()
         asks: list[tuple[str, GripSense]] = []
         for agent, grip in list(self.grips.items()):

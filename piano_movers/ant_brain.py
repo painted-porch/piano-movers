@@ -34,6 +34,77 @@ ACTION: PULL <degrees>
 ACTION: HOLD
 ACTION: LET GO"""
 
+_GRIP_SENSING = ("You cannot see, hear or talk to the other ants, and you cannot see the walls or the food as a whole. "
+                 "Each second you feel only this, at your own grip:")
+_WIDER = {
+    "load": ("You cannot hear or talk to the other ants, and you cannot see the walls. But each second you can see the "
+             "food as a whole: where it is, which way it points and how it moves, and where every ant holding it is "
+             "and which way each pulls. At your own grip you also feel:"),
+    "board": ("You cannot hear or talk to the other ants. But each second you can see the whole arena from above: the "
+              "walls and their openings, where the food is, which way it points and how it moves, and where every ant "
+              "holding it is and which way each pulls. At your own grip you also feel:"),
+}
+_ARENA_DIRECTIONS = ("\n\nWhat you see is given in centimetres, with x increasing toward the nest and y across the "
+                     "arena, and in degrees counter-clockwise from the nest's direction. You are also told which way "
+                     "straight out from your place points in those degrees, so you can turn what you see into a pull.")
+
+
+def system_prompt(vision: str = "grip") -> str:
+    """
+    Return the ant's fixed instructions for a vision setting.
+
+    Parameters
+    ----------
+    vision : str
+        ``"grip"`` returns :data:`SYSTEM` unchanged; ``"load"`` and ``"board"``
+        change only the paragraph on what the ant perceives and add one on the
+        arena's directions.
+
+    Returns
+    -------
+    str
+        The instructions.
+    """
+    if vision == "grip":
+        return SYSTEM
+    if vision not in _WIDER:
+        raise ValueError(f"unknown vision {vision!r}")
+    head, tail = SYSTEM.split("\n\nDirections are in degrees", 1)
+    return head.replace(_GRIP_SENSING, _WIDER[vision]) + _ARENA_DIRECTIONS + "\n\nDirections are in degrees" + tail
+
+
+def _view_lines(sense: GripSense) -> list[str]:
+    """Return the shared view as lines of text, or nothing at the grip setting."""
+    view = sense.view
+    if not view:
+        return []
+    lines = []
+    if sense.facing_world_deg is not None:
+        lines.append(f"Straight out from your place points toward {sense.facing_world_deg:+.0f} degrees on the arena.")
+    load = view["load"]
+    moving = (f"moving toward {load['moving_toward_deg']:+.0f} degrees at {load['speed_mm_s']:.1f} mm per second"
+              if load["moving_toward_deg"] is not None and load["speed_mm_s"] >= 0.05 else "not moving")
+    lines.append(f"The load's centre is at x = {load['centre_cm'][0]:.2f} cm, y = {load['centre_cm'][1]:.2f} cm; "
+                 f"its front (the short crossbar) points toward {load['front_points_toward_deg']:+.0f} degrees; "
+                 f"it is {moving} and turning {load['turning_deg_s']:+.1f} degrees per second.")
+    lines.append(f"Ants holding the load: {len(view['ants'])}.")
+    for ant in view["ants"]:
+        doing = (f"pulling toward {ant['pulling_toward_deg']:+.0f} degrees" if ant["pulling_toward_deg"] is not None
+                 else "holding without pulling")
+        lines.append(f"- ant at {ant['where']} (x = {ant['at_cm'][0]:.2f}, y = {ant['at_cm'][1]:.2f}): {doing}")
+    if "arena" in view:
+        arena, shape = view["arena"], view["load_shape"]
+        lines.append(f"The arena is {arena['across_cm']:.2f} cm across (y from 0 to {arena['across_cm']:.2f}).")
+        for n, wall in enumerate(arena["walls"], start=1):
+            lines.append(f"Wall {n} stands at x = {wall['at_x_cm']:.2f} cm ({wall['thickness_cm']:.2f} cm thick), "
+                         f"with its opening from y = {wall['opening_from_y_cm']:.2f} to {wall['opening_to_y_cm']:.2f} cm.")
+        lines.append(f"The nest is {arena['nest']}.")
+        lines.append(f"The food is a bar {shape['bar_length_cm']:.2f} cm long and {shape['thickness_cm']:.2f} cm thick, "
+                     f"with a crossbar {shape['long_crossbar_cm']:.2f} cm long at its back and one "
+                     f"{shape['short_crossbar_cm']:.2f} cm long at its front.")
+    return lines
+
+
 _ACTION = re.compile(r"ACTION:\s*(PULL\s*([+-]?\d+(?:\.\d+)?)|HOLD|LET\s*GO)", re.IGNORECASE)
 
 
@@ -67,6 +138,7 @@ def turn_prompt(sense: GripSense) -> str:
         lines.append(f"You know the way: the next opening is toward {sense.exit_angle_deg:+.0f} degrees.")
     else:
         lines.append("You no longer remember which way the opening is.")
+    lines.extend(_view_lines(sense))
     lines.append("What do you do for the next second?")
     return "\n".join(lines)
 

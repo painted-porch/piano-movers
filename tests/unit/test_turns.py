@@ -111,3 +111,33 @@ class TestBatchedDecisions:
         for _ in range(3):
             runner.turn()
         assert world.pull_angle_deg(place) == pytest.approx(20.0) and runner.unanswered > 0
+
+
+class TestVisionOnTheBoard:
+    """Test suite for the shared view travelling in the felt marks."""
+
+    def test_board_vision_puts_the_view_in_every_felt_mark(self) -> None:
+        """At the board setting, every felt mark an ant reads carries the shared view."""
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=8)
+        seen = []
+
+        def decide(agent: str, sense: GripSense) -> Action:
+            seen.append(sense.view)
+            return Action("hold")
+
+        runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], decide, seed=8, vision="load")
+        for _ in range(40):
+            runner.turn()
+        assert seen and all(v is not None and "load" in v for v in seen)
+
+    def test_vision_does_not_change_a_rule_run(self) -> None:
+        """The rule ignores the view, so the same seed gives the same run at the load setting as at grip."""
+        runs = []
+        for vision in ("grip", "load"):
+            world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=9)
+            runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], rule_agents(9), seed=9,
+                                vision=vision)
+            for _ in range(80):
+                runner.turn()
+            runs.append(world.pose())
+        assert runs[0] == runs[1]

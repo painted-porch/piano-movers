@@ -27,7 +27,8 @@ knocking-off near walls are the colony's own, reused unchanged.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
+from typing import Any
 
 import numpy as np
 
@@ -124,6 +125,11 @@ class GripSense:
         How long it has held on.
     pulling_angle_deg : float or None
         The angle it is pulling at, or ``None`` while it only holds.
+    facing_world_deg : float or None
+        With a wider view: which way "straight out" from its place points on
+        the arena, degrees counter-clockwise from the nest's direction (+x).
+    view : dict or None
+        With a wider view: what every ant is shown this turn (:meth:`World.view`).
     """
 
     where: str
@@ -134,6 +140,8 @@ class GripSense:
     exit_angle_deg: float | None
     holding_seconds: float
     pulling_angle_deg: float | None
+    facing_world_deg: float | None = None
+    view: dict[str, Any] | None = None
 
 
 class World:
@@ -221,8 +229,78 @@ class World:
 
     # ----- sensing -------------------------------------------------------------------------------
 
-    def sense(self, site: int) -> GripSense:
-        """Return what the ant at a place senses now."""
+    def sense(self, site: int, vision: str = "grip") -> GripSense:
+        """
+        Return what the ant at a place senses now.
+
+        Parameters
+        ----------
+        site : int
+            The place.
+        vision : str
+            ``"grip"`` (only its own grip), ``"load"`` or ``"board"`` (also the
+            shared view of :meth:`view`, and which way its place faces).
+        """
+        own = self._grip_sense(site)
+        if vision == "grip":
+            return own
+        _, normals, _, _ = self.colony._kinematics()
+        facing = math.degrees(math.atan2(normals[site][1], normals[site][0]))
+        return replace(own, facing_world_deg=facing, view=self.view(vision))
+
+    def view(self, vision: str) -> dict[str, Any] | None:
+        """
+        Return what every ant is shown this turn besides its own grip.
+
+        Parameters
+        ----------
+        vision : str
+            ``"grip"`` shows nothing more; ``"load"`` shows the load's
+            position, angle and motion and every holding ant's place and pull;
+            ``"board"`` adds the arena's walls, openings and the nest's side.
+
+        Returns
+        -------
+        dict or None
+            Geometry only, in centimetres and degrees counter-clockwise from
+            the nest's direction (+x); it never names the puzzle's states.
+        """
+        if vision == "grip":
+            return None
+        if vision not in ("load", "board"):
+            raise ValueError(f"unknown vision {vision!r}")
+        x, y, theta = self.pose()
+        v = np.array(self.colony.body.linearVelocity) / self.colony.scale
+        offsets, _, _, angle = self.colony._kinematics()
+        pulls = self.colony._pull_directions(angle)
+        ants = []
+        for site in sorted(self.holders):
+            pulling = self.colony.role[site] == PULLER
+            ants.append({"place": site, "where": describe_site(self.load, self.params.n_max, site),
+                         "at_cm": [round(float(x + offsets[site][0]), 3), round(float(y + offsets[site][1]), 3)],
+                         "pulling_toward_deg": round(math.degrees(math.atan2(pulls[site][1], pulls[site][0])), 1)
+                         if pulling else None})
+        view: dict[str, Any] = {
+            "load": {"centre_cm": [round(x, 3), round(y, 3)],
+                     "front_points_toward_deg": round(math.degrees(math.atan2(math.sin(theta), math.cos(theta))), 1),
+                     "speed_mm_s": round(float(np.hypot(*v)) * 10, 2),
+                     "moving_toward_deg": round(math.degrees(math.atan2(v[1], v[0])), 1) if np.any(v) else None,
+                     "turning_deg_s": round(math.degrees(float(self.colony.body.angularVelocity)), 2)},
+            "ants": ants,
+        }
+        if vision == "board" and self.board is not None:
+            b = self.board
+            view["arena"] = {"across_cm": b.breadth,
+                             "walls": [{"at_x_cm": w, "thickness_cm": b.wall, "opening_from_y_cm": b.gap_low,
+                                        "opening_to_y_cm": b.gap_high} for w in (b.slit1, b.slit2)],
+                             "nest": "beyond the second wall, toward larger x"}
+            view["load_shape"] = {"bar_length_cm": self.load.length, "long_crossbar_cm": self.load.long_bar,
+                                  "short_crossbar_cm": self.load.short_bar, "thickness_cm": self.load.width,
+                                  "front": "the short crossbar"}
+        return view
+
+    def _grip_sense(self, site: int) -> GripSense:
+        """Return what the ant at a place feels at its own grip."""
         offsets, normals, velocities, _ = self.colony._kinematics()
         n, v = normals[site], velocities[site]
         speed = float(np.hypot(*v))

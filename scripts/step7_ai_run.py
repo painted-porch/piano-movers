@@ -37,7 +37,7 @@ from marcus_toolkit import seed, server
 from marcus_toolkit.client import MarcusMCPClient
 from step4_puzzle import CONDITIONS
 
-from piano_movers.ant_brain import SYSTEM
+from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
 from piano_movers.model_ants import BudgetSpent, ModelAnts
@@ -59,6 +59,7 @@ def main() -> int:
     parser.add_argument("--agents", type=int, default=30)
     parser.add_argument("--max-turns", type=int, default=1800)
     parser.add_argument("--seed", type=int, default=1)
+    parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--server-python", required=True)
     args = parser.parse_args()
@@ -73,7 +74,8 @@ def main() -> int:
     config = {"brain": args.brain, "model": MODEL if args.brain == "model" else None, "price": PRICE,
               "max_tokens": MAX_TOKENS, "cap_usd": args.cap_usd, "condition": condition, "agents": len(agents),
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
-              "checkout": str(args.checkout), "instructions_sha256": hashlib.sha256(SYSTEM.encode()).hexdigest()}
+              "checkout": str(args.checkout), "vision": args.vision,
+              "instructions_sha256": hashlib.sha256(system_prompt(args.vision).encode()).hexdigest()}
     (args.out / "config.json").write_text(json.dumps(config, indent=2))
     key = os.environ.get("CLAUDE_API_KEY")
     for name in [k for k in os.environ if k.endswith("_API_KEY")]:
@@ -121,9 +123,10 @@ def main() -> int:
             if not key:
                 raise SystemExit("CLAUDE_API_KEY is not set")
             ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=0), MODEL, PRICE,
-                             MAX_TOKENS, args.cap_usd, args.out / "brain-calls.jsonl")
+                             MAX_TOKENS, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision)
             batch = ants.decide_batch
-        runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch)
+        runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch,
+                            vision=args.vision)
         runner.opened.add(0)
         h = STATES.index("h")
         poses = []

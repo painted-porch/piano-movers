@@ -65,3 +65,15 @@ class TestModelAnts:
         brain.decide_batch([("a", SENSE)])
         row = json.loads((tmp_path / "calls.jsonl").read_text().splitlines()[0])
         assert row["agent"] == "a" and row["action"] == ["pull", 10.0] and "prompt" in row
+
+
+class TestVisionInstructions:
+    """Test suite for the instructions model ants are given at each vision setting."""
+
+    def test_model_ants_use_the_setting_instructions(self, tmp_path: Path) -> None:
+        """Model ants at the board setting are given the board instructions."""
+        from piano_movers.ant_brain import system_prompt
+
+        brain = ModelAnts(FakeClient("ACTION: HOLD"), model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=1.0,
+                          record=tmp_path / "c.jsonl", vision="board")
+        assert brain.system == system_prompt("board")

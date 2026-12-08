@@ -117,7 +117,9 @@ def main() -> int:
                           fontsize=10)
         spent = f"   spent ${float(row['spent']):.2f}" if config["brain"] == "model" else ""
         group = str(config["condition"]).replace(", with skirt", " group, skirted load").replace(", no skirt", " group")
-        fig.suptitle(f"{brain} carrying the load: {group}, seed {config['seed']}   "
+        sees = {"grip": "each feels only its own grip", "load": "each sees the whole load",
+                "board": "each sees the whole board"}[str(config.get("vision", "grip"))]
+        fig.suptitle(f"{brain} carrying the load ({sees}): {group}, seed {config['seed']}   "
                      f"{int(row['t'] // 60)} min {row['t'] % 60:04.1f} s{spent}   (one frame a second, "
                      f"{args.fps}x real time)", fontsize=11)
         handles = [Line2D([], [], color=COLOURS["informed"], lw=3, label="just arrived, knows the way"),

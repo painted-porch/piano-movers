@@ -21,7 +21,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from piano_movers.ant_brain import SYSTEM, parse_action, turn_prompt
+from piano_movers.ant_brain import parse_action, system_prompt, turn_prompt
 from piano_movers.world import Action, GripSense
 
 
@@ -47,12 +47,15 @@ class ModelAnts:
         The run's spending limit.
     record : Path
         Where every call is written, one JSON line each.
+    vision : str
+        The vision setting, which picks the instructions (:func:`system_prompt`).
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
-                 record: Path) -> None:
+                 record: Path, vision: str = "grip") -> None:
         self.client, self.model, self.price, self.max_tokens = client, model, price, max_tokens
         self.cap_usd, self.record = cap_usd, record
+        self.system = system_prompt(vision)
         self.spent = 0.0
         self.calls = 0
         self.turn = 0
@@ -60,7 +63,7 @@ class ModelAnts:
 
     def worst(self, prompt: str) -> float:
         """Return the most one call with this prompt can cost."""
-        return ((len(SYSTEM) + len(prompt)) / 2 * self.price[0] + self.max_tokens * self.price[1]) / 1e6
+        return ((len(self.system) + len(prompt)) / 2 * self.price[0] + self.max_tokens * self.price[1]) / 1e6
 
     def decide_batch(self, asks: list[tuple[str, GripSense]]) -> list[Action | None]:
         """
@@ -86,7 +89,7 @@ class ModelAnts:
         row: dict[str, Any] = {"turn": self.turn, "agent": agent, "model": self.model, "sense": asdict(sense),
                                "prompt": prompt}
         try:
-            reply = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=SYSTEM,
+            reply = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=self.system,
                                                 messages=[{"role": "user", "content": prompt}])
         except Exception as error:  # noqa: BLE001 - a failed call is a turn with no answer, charged its worst case
             with self._lock:
