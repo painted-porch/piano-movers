@@ -1,0 +1,105 @@
+"""
+Run a world and its ants through a board, one turn at a time.
+
+Each turn, in order:
+
+1. The world opens a grip card for each free place with probability
+   1 - exp(-k_on dt), as ants arrive from the nest in the model.
+2. Each agent not holding the load pulls a card if one is open.
+3. The world posts, for every held place, what its grip feels (or that its ant
+   was knocked off against a wall).
+4. Each holding agent reads the felt mark of its own place, and nothing else,
+   decides, and posts its action on its own place. An agent told it was
+   knocked off closes its card instead.
+5. The world reads the actions on the held places, applies them (an action
+   from a new agent on a place means it has grabbed on), and runs the physics
+   for one turn.
+
+The runner keeps time and order, like a referee's clock; every fact an agent
+or the world acts on comes off the board.
+"""
+
+from __future__ import annotations
+
+import math
+from collections.abc import Callable
+
+import numpy as np
+
+from piano_movers.board import AntBoard, Felt, Grip, Posted
+from piano_movers.world import Action, GripSense, World
+
+Decide = Callable[[str, GripSense], Action]
+
+
+class TurnRunner:
+    """
+    One colony on one board.
+
+    Parameters
+    ----------
+    world : World
+        The load and its physics.
+    board : AntBoard
+        The shared board.
+    agents : list[str]
+        The agents available to carry; an idle one pulls a card when it can.
+    decide : Decide
+        Each agent's decision, from the sense it read off the board.
+    seed : int
+        Seeds the world's arrivals.
+    turn_seconds : float
+        The length of a turn.
+    """
+
+    def __init__(self, world: World, board: AntBoard, agents: list[str], decide: Decide, seed: int,
+                 turn_seconds: float = 1.0) -> None:
+        self.world, self.board, self.agents, self.decide = world, board, agents, decide
+        self.dt = turn_seconds
+        self.rng = np.random.default_rng(seed)
+        self.grips: dict[str, Grip] = {}
+        self.opened: set[int] = set()
+        self.knocked: set[int] = set()
+        self.turn_number = 0
+        self.decisions = 0
+
+    def turn(self) -> None:
+        """Play one turn (see the module's description)."""
+        self.turn_number += 1
+        w, p = self.world, self.world.params
+        for place in w.empty_sites():
+            if place not in self.opened and self.rng.random() < 1 - math.exp(-p.k_on * self.dt):
+                self.board.open_grip(place)
+                self.opened.add(place)
+        for agent in self.agents:
+            if agent not in self.grips:
+                grip = self.board.pull_grip(agent)
+                if grip is not None:
+                    self.grips[agent] = grip
+                    self.opened.discard(grip.place)
+                    w.attach(grip.place, agent)
+        for place in list(w.holders) + sorted(self.knocked):
+            knocked = place in self.knocked
+            self.board.post_felt(place, Felt(self.turn_number, None if knocked else w.sense(place), knocked))
+        self.knocked.clear()
+        for agent, grip in list(self.grips.items()):
+            felt = self.board.read_felt(agent, grip.place)
+            if felt is None:
+                continue
+            if felt.knocked_off or felt.sense is None:
+                self.board.close_grip(agent, grip)
+                del self.grips[agent]
+                continue
+            action = self.decide(agent, felt.sense)
+            self.decisions += 1
+            self.board.post_action(agent, grip, Posted(agent, self.turn_number, action))
+            if action.kind == "let_go":
+                self.board.close_grip(agent, grip)
+                del self.grips[agent]
+        posted = self.board.read_actions(sorted(w.holders))
+        for place in list(w.holders):
+            mark = posted.get(place)
+            if mark is not None and mark.turn == self.turn_number and mark.agent == w.holders[place]:
+                w.act(place, mark.action)
+        for place, _agent in w.advance(self.dt):
+            self.knocked.add(place)

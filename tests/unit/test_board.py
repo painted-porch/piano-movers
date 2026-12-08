@@ -58,3 +58,11 @@ class TestMemoryBoard:
         board.post_action("ant-1", grip, Posted("ant-1", 1, Action("hold")))
         board.post_action("ant-1", grip, Posted("ant-1", 2, Action("pull", 5.0)))
         assert board.read_actions([2])[2].action == Action("pull", 5.0)
+
+    def test_closing_a_card_leaves_its_last_action_readable(self) -> None:
+        """An ant that lets go and closes its card leaves its 'let go' on the board for the world to read."""
+        board = MemoryBoard()
+        grip = Grip("grip-1", 6)
+        board.post_action("ant-1", grip, Posted("ant-1", 3, Action("let_go")))
+        board.close_grip("ant-1", grip)
+        assert board.read_actions([6])[6].action == Action("let_go")

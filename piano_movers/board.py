@@ -152,7 +152,6 @@ class MemoryBoard:
         """Close an ant's grip card."""
         self.calls += 1
         self.held.pop(agent, None)
-        self.actions.pop(grip.place, None)
 
 
 class ToolClient(Protocol):
