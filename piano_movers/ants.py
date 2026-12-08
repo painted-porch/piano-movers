@@ -44,7 +44,7 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass, field
 
-import Box2D  # type: ignore[import-untyped]
+import Box2D
 import numpy as np
 from numpy.typing import NDArray
 
@@ -433,7 +433,8 @@ class Colony:
             dx = np.maximum.reduce([x0 - pts[:, 0], np.zeros(len(pts)), pts[:, 0] - x1])
             dy = np.maximum.reduce([y0 - pts[:, 1], np.zeros(len(pts)), pts[:, 1] - y1])
             near |= np.hypot(dx, dy) < gap
-        return near
+        result: NDArray[np.bool_] = near
+        return result
 
     def next_event(self) -> str:
         """

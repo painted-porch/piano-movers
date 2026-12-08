@@ -114,13 +114,13 @@ def main() -> int:
     with ProcessPoolExecutor(max_workers=args.workers) as pool:
         for size, seed, samples in pool.map(one_run, *zip(*jobs, strict=True)):
             results[size][seed] = samples
-    summary = {"seconds": round(time.time() - begun, 1), "duration_s": DURATION, "window_start_s": WINDOW_START,
+    sizes = [summarise(size, results[size]) for size in SIZES]
+    summary: dict[str, object] = {"seconds": round(time.time() - begun, 1), "duration_s": DURATION, "window_start_s": WINDOW_START,
                "params": {size: vars(SIZES[size][1]) for size in SIZES},
-               "sizes": [summarise(size, results[size]) for size in SIZES]}
-    summary["passes"] = all(s["passes"] for s in summary["sizes"])  # type: ignore[index]
+               "sizes": sizes, "passes": all(s["passes"] for s in sizes)}
     (args.out / "results.json").write_text(json.dumps(summary, indent=2, default=float))
-    np.savez_compressed(args.out / "traces.npz",
-                        **{f"{size}_{seed}": a for size in results for seed, a in results[size].items()})
+    arrays = {f"{size}_{seed}": a for size in results for seed, a in results[size].items()}
+    np.savez_compressed(args.out / "traces.npz", **arrays)  # type: ignore[arg-type]
     print(json.dumps(summary, indent=2, default=float))
     return 0
 

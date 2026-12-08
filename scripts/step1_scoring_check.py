@@ -38,6 +38,7 @@ import numpy as np
 
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+from matplotlib.axes import Axes
 from matplotlib.colors import ListedColormap
 from matplotlib.patches import Polygon, Rectangle
 
@@ -218,7 +219,7 @@ def draw_state_map(space: CSpace, path: Path) -> None:
     plt.close(fig)
 
 
-def _board_axes(ax: plt.Axes, board: Board, load: Load) -> None:
+def _board_axes(ax: Axes, board: Board, load: Load) -> None:
     """Draw the arena walls on an axis."""
     end = board.slit2 + board.wall + load.length * 1.1
     ax.plot([end, 0, 0, end], [0, 0, board.breadth, board.breadth], color="#333", lw=1.2)
