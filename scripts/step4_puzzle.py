@@ -66,19 +66,23 @@ KEEP_EVERY = 5
 
 
 def attempt(condition: str, seed: int, options: dict[str, object] | None = None,
-            start: tuple[float, float, float] | None = None) -> dict[str, object]:
+            start: tuple[float, float, float] | None = None, params: Params | None = None,
+            time_cap: float = TIME_CAP) -> dict[str, object]:
     """
     Run one attempt and return its outcome and a thinned record of it.
 
-    ``options`` are passed to :class:`Colony` and ``start`` replaces the
-    default starting pose; with neither, this is exactly step 4's attempt.
+    ``options`` are passed to :class:`Colony`, ``start`` replaces the default
+    starting pose, ``params`` replaces the condition's parameters and
+    ``time_cap`` the 4-hour limit; with none of them, this is exactly step 4's
+    attempt.
     """
-    board, load, params, r_av = CONDITIONS[condition]
+    board, load, default_params, r_av = CONDITIONS[condition]
+    params = params or default_params
     begin = start if start is not None else (board.slit1 / 2, board.breadth / 2, 0.0)
     colony = Colony(load, params, seed=seed, board=board, start=begin, **(options or {}))  # type: ignore[arg-type]
     path, seen, solved = 0.0, 0, False
     h = STATES.index("h")
-    while not solved and path < PATH_CAP and colony.t < TIME_CAP:
+    while not solved and path < PATH_CAP and colony.t < time_cap:
         colony.next_event()
         rows = colony.trace.rows
         while seen < len(rows):
