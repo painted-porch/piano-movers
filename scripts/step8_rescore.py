@@ -9,6 +9,10 @@ probed ant's place each answer in turn, runs one second, and compares the
 short crossbar's depth past the slit with what it would be had the ant only
 held on. Free: no model is called.
 
+It also splits the scores by whether the probed ant had just arrived and so
+had been told the direction of the next opening, which from the dead end
+points deeper.
+
 It first checks the rebuilt moments: replaying the ant's own answer from the
 run must land the load where the run's record says it went.
 
@@ -74,11 +78,13 @@ def main() -> int:
         faithful += error <= FAITHFUL * moved
         held[mid] = depth(board, load, one_second(board, load, params, before, after, m["sense"], ["hold", 0.0]))
     groups: dict[tuple[str, str], list[float]] = {}
+    told: dict[tuple[str, bool], list[float]] = {}
     for brain, mid, action in answers:
         m = moments[mid]
         before, after = pair(m)
         change = depth(board, load, one_second(board, load, params, before, after, m["sense"], action)) - held[mid]
         groups.setdefault((brain, m["vision"]), []).append(change)
+        told.setdefault((brain, m["sense"].get("exit_angle_deg") is not None), []).append(change)
     code = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
     result = {
@@ -92,6 +98,11 @@ def main() -> int:
                     "pushes_in": sum(x > SAME_CM for x in c), "no_difference": sum(abs(x) <= SAME_CM for x in c),
                     "mean_change_um": round(statistics.mean(c) * 1e4, 2)}
                    for (b, v), c in sorted(groups.items(), key=lambda kv: (kv[0][1], kv[0][0]))],
+        "told_the_way_means": "the ant had arrived less than 1/k_forget (about 11 s) before, so its message gave the "
+                              "direction of the next opening; load and board vision together",
+        "by_told_the_way": [{"brain": b, "told_the_way": t, "answers": len(c), "draws_out": sum(x < -SAME_CM for x in c),
+                             "pushes_in": sum(x > SAME_CM for x in c), "no_difference": sum(abs(x) <= SAME_CM for x in c)}
+                            for (b, t), c in sorted(told.items())],
     }
     args.out.write_text(json.dumps(result, indent=2))
     print(json.dumps(result, indent=2))
