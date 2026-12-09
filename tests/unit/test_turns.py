@@ -141,3 +141,32 @@ class TestVisionOnTheBoard:
                 runner.turn()
             runs.append(world.pose())
         assert runs[0] == runs[1]
+
+
+class TestEvents:
+    """Test suite for the arrivals and departures a turn records."""
+
+    def test_arrivals_are_recorded(self) -> None:
+        """A turn in which ants take places lists those places as arrivals."""
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=10)
+        runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], rule_agents(10), seed=10)
+        arrived = []
+        for _ in range(40):
+            runner.turn()
+            arrived += runner.last_events["arrived"]
+        assert arrived and set(arrived) <= set(range(15))
+
+    def test_let_go_is_recorded(self) -> None:
+        """An ant that answers 'let go' is listed under let_go for that turn."""
+        world = World(ANT_SIM_SMALL_LOAD, SMALL, seed=11)
+
+        def batch(asks):  # type: ignore[no-untyped-def]
+            return [Action("let_go") for _ in asks]
+
+        runner = TurnRunner(world, MemoryBoard(), [f"ant-{i}" for i in range(20)], rule_agents(11), seed=11,
+                            decide_batch=batch)
+        let_go = []
+        for _ in range(60):
+            runner.turn()
+            let_go += runner.last_events["let_go"]
+        assert let_go

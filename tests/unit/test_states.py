@@ -97,3 +97,20 @@ class TestPathLength:
         poses = np.column_stack([np.zeros(101), np.zeros(101), np.linspace(0, 2 * math.pi, 101)])
         expected = 2 * math.pi * L.r_av_paper() / B.d_cor
         assert path_length(poses, L.r_av_paper(), B.d_cor) == pytest.approx(expected)
+
+
+class TestFullyOut:
+    """Test suite for fully_out: every part of the load past the second wall."""
+
+    def test_state_h_can_still_be_in_the_gap(self) -> None:
+        """A pose in state h whose back crossbar is still in the gap is not fully out."""
+        from piano_movers.states import fully_out
+
+        x = B.slit2 + 0.05 + (L.length / 2 + L.centroid_offset())
+        assert state(B, L, x, MID, 0.0) == "h" and not fully_out(B, L, x, MID, 0.0)
+
+    def test_load_beyond_the_wall_is_fully_out(self) -> None:
+        """A load whose every corner is past the second wall's far face is fully out."""
+        from piano_movers.states import fully_out
+
+        assert fully_out(B, L, B.slit2 + B.wall + L.length, MID, 0.3)

@@ -72,6 +72,7 @@ class TurnRunner:
         self.world, self.board, self.agents, self.decide = world, board, agents, decide
         self.agent_boards = agent_boards or {}
         self.decide_batch = decide_batch
+        self.last_events: dict[str, list[int]] = {"arrived": [], "let_go": [], "knocked": []}
         self.vision = vision
         self.unanswered = 0
         self.dt = turn_seconds
@@ -90,6 +91,7 @@ class TurnRunner:
         """Play one turn (see the module's description)."""
         self.turn_number += 1
         w, p = self.world, self.world.params
+        events: dict[str, list[int]] = {"arrived": [], "let_go": [], "knocked": []}
         for place in w.empty_sites():
             if place not in self.opened and self.rng.random() < 1 - math.exp(-p.k_on * self.dt):
                 self.board.open_grip(place)
@@ -105,6 +107,7 @@ class TurnRunner:
                 self.grips[agent] = grip
                 self.opened.discard(grip.place)
                 w.attach(grip.place, agent)
+                events["arrived"].append(grip.place)
         for place in list(w.holders) + sorted(self.knocked):
             knocked = place in self.knocked
             sense = None if knocked else w.sense(place, self.vision)
@@ -141,6 +144,10 @@ class TurnRunner:
         for place in list(w.holders):
             mark = posted.get(place)
             if mark is not None and mark.turn == self.turn_number and mark.agent == w.holders[place]:
+                if mark.action.kind == "let_go":
+                    events["let_go"].append(place)
                 w.act(place, mark.action)
         for place, _agent in w.advance(self.dt):
             self.knocked.add(place)
+            events["knocked"].append(place)
+        self.last_events = events

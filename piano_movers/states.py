@@ -229,3 +229,28 @@ def path_length(poses: NDArray[np.float64], r_av: float, d_cor: float) -> float:
     theta = np.unwrap(poses[:, 2])
     steps = np.sqrt(np.diff(poses[:, 0]) ** 2 + np.diff(poses[:, 1]) ** 2 + (r_av * np.diff(theta)) ** 2)
     return float(steps.sum() / d_cor)
+
+
+def fully_out(board: Board, load: Load, x: float, y: float, theta: float) -> bool:
+    """
+    Return whether every part of the load is past the second wall's far face.
+
+    The paper's state h only asks that both crossbars' middles be past the
+    second wall, so a load in h can still sit in the gap. This is the stricter
+    finish a video should end on.
+
+    Parameters
+    ----------
+    board, load : Board, Load
+        The puzzle.
+    x, y, theta : float
+        The pose.
+
+    Returns
+    -------
+    bool
+        ``True`` when the smallest x of any corner of the load is beyond
+        ``slit2 + wall``.
+    """
+    far = board.slit2 + board.wall
+    return all(float(polygon(rect, x, y, theta)[:, 0].min()) > far for rect in load.body_parts())

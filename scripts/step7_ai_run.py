@@ -5,12 +5,14 @@ Same set-up as step 5 (a private kernel per run, every agent on its own MCP
 session, one-second turns, each holding agent told only what its own grip
 senses), with either ``--brain rule`` (the model ant's rule; free) or
 ``--brain model`` (each holding agent asks the model; spends money, up to
-``--cap-usd``). The run stops when the load reaches state h, at ``--max-turns``,
-or when the next turn's calls could pass the cap.
+``--cap-usd``). The run stops when every part of the load is past the second
+wall (the turn the paper's state h was first reached is also recorded), at
+``--max-turns``, or when the next turn's calls could pass the cap.
 
 What a run leaves in OUT_DIR:
-``config.json`` every setting; ``turns.jsonl`` the load, its state and every
-place's role and pulling angle after each turn; ``calls.jsonl`` every board
+``config.json`` every setting; ``turns.jsonl`` the load, its state, every
+place's role and pulling angle, and the turn's arrivals, let-goes and
+knock-offs, after each turn; ``calls.jsonl`` every board
 call's timing; ``brain-calls.jsonl`` every model call (model brain only);
 ``results.json`` the outcome and the bill; ``kernel-logs/`` the kernel's
 logs for the run; ``data/`` the kernel's data directory.
@@ -42,7 +44,7 @@ from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
 from piano_movers.model_ants import BudgetSpent, ModelAnts
 from piano_movers.rule_turns import rule_decide
-from piano_movers.states import STATES, path_length, state_arrays
+from piano_movers.states import STATES, fully_out, path_length, state_arrays
 from piano_movers.turns import TurnRunner
 from piano_movers.world import Action, GripSense, World
 
@@ -132,6 +134,7 @@ def main() -> int:
                             vision=args.vision)
         runner.opened.add(0)
         h = STATES.index("h")
+        reached_h: int | None = None
         poses = []
         with (args.out / "turns.jsonl").open("w") as sink:
             for _ in range(args.max_turns):
@@ -149,9 +152,12 @@ def main() -> int:
                     "state": STATES[where] if where >= 0 else None, "holders": len(world.holders),
                     "roles": world.colony.role.tolist(), "phi": world.colony.phi.tolist(),
                     "spent": ants.spent if ants else 0.0, "wall_seconds": round(time.perf_counter() - started, 3),
+                    "events": runner.last_events,
                 }) + "\n")
                 sink.flush()
-                if where == h:
+                if where == h and reached_h is None:
+                    reached_h = runner.turn_number
+                if fully_out(board_geom, load, x, y, theta):
                     stopped_by = "solved"
                     break
         states: list[str] = []
@@ -162,6 +168,7 @@ def main() -> int:
         ms = np.array([c["ms"] for c in calls]) if calls else np.array([0.0])
         result = {
             "stopped_by": stopped_by, "solved": stopped_by == "solved", "turns": runner.turn_number,
+            "paper_state_h_first_turn": reached_h, "solved_means": "every part of the load past the second wall",
             "simulated_seconds": world.t, "states_in_order": states,
             "path_dcor": path_length(np.array(poses), r_av, board_geom.d_cor) if len(poses) > 1 else 0.0,
             "decisions": runner.decisions, "unanswered": runner.unanswered,
