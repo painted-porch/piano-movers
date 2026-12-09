@@ -35,7 +35,7 @@ PAGE = r"""<!doctype html>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect x=%222%22 y=%227%22 width=%2212%22 height=%222%22 fill=%22%236b4f3a%22/%3E%3Crect x=%222%22 y=%223%22 width=%222%22 height=%2210%22 fill=%22%236b4f3a%22/%3E%3C/svg%3E">
 <style>
 :root{--bg:#fbfaf6;--card:#fff;--ink:#222;--muted:#6b6b6b;--line:#e4dfd3;--floor:#f7f3ea;--wall:#333;--load:#6b4f3a;
---trail:#c9a227;--informed:#e67e22;--pulling:#2c6fbb;--holding:#9a9a9a;--good:#2e7d32;--warn:#b26a00;--hover:#f6f2e8}
+--trail:#c9a227;--informed:#e67e22;--rule:#8e44ad;--pulling:#2c6fbb;--holding:#9a9a9a;--good:#2e7d32;--warn:#b26a00;--hover:#f6f2e8}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 -apple-system,system-ui,sans-serif}
 header{padding:14px 20px 4px}h1{font-size:18px;margin:0}header p{margin:2px 0 0;color:var(--muted)}
 h2{font-size:16px;margin:0}h3{font-size:15px;margin:22px 20px 8px}
@@ -82,6 +82,7 @@ footer i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-ri
 <th class="num">Turns</th><th class="num">Spent</th><th class="num">Path (d_cor)</th></tr></thead><tbody id="runs"></tbody></table></div>
 <footer><span><i style="background:var(--informed)"></i>just arrived, knows the way</span>
 <span><i style="background:var(--pulling)"></i>pulling</span><span><i style="background:var(--holding)"></i>holding on, not pulling</span>
+<span><i style="background:var(--rule)"></i>extra ant that is not AI (rolls dice, or only holds on)</span>
 <span><i style="background:var(--trail)"></i>path of the load</span>
 <span>Ants drawn to scale (3 mm); in the simulation an ant takes up no space.</span></footer>
 <script>
@@ -120,10 +121,10 @@ el.querySelector(".ev").textContent=p.totals?`So far: ${p.totals.arrived} arrive
 const [end,br]=sc.arena;draw(el.querySelector(".whole"),sc,[-0.02*end,end,-0.03*br,1.03*br]);draw(el.querySelector(".zoom"),sc,sc.window)}
 let last=null,frame=null;addEventListener("resize",()=>{last&&render(last);frame&&fill(R,frame,frame.turns)});
 async function tick(){try{const r=await fetch("state",{cache:"no-store"});last=await r.json();render(last)}catch(e){document.getElementById("sub").textContent="Waiting for data… "+e}}
-function render(d){for(const p of d.panels)lane("lane-"+p.vision);
-document.getElementById("sub").textContent=`${d.batch}: ${d.panels.length} lanes, updated ${new Date().toLocaleTimeString()}`;
-for(const p of d.panels){const el=lane("lane-"+p.vision);
-el.querySelector("h2").textContent=`${cap(p.vision)} vision, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain}`;
+function render(d){for(const p of d.panels)lane("lane-"+p.lane);
+document.getElementById("sub").textContent=`${d.panels.length} running settings, updated ${new Date().toLocaleTimeString()}`;
+for(const p of d.panels){const el=lane("lane-"+p.lane);
+el.querySelector("h2").textContent=`${cap(p.vision)} vision${p.extra?", "+p.extra:""}, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain.split(", plus")[0]}`;
 fill(el,p);el.querySelector(".ev").textContent+=" Below: following the load, magnified.";
 el.querySelector(".done").innerHTML=p.finished.map(f=>`<button class="chip ${f.stopped_by==="solved"?"solved":""}" data-run="${f.run}" title="Replay seed ${f.seed}">seed ${f.seed}: ${f.stopped_by}, ${f.turns} turns, $${f.spent.toFixed(2)} ▸</button>`).join("")}
 document.getElementById("runs").innerHTML=d.runs.map(r=>`<tr data-run="${r.run}" class="${frame&&frame.run===r.run?"on":""}"><td><button class="link">${r.run}</button></td><td>${r.brain}</td><td>${r.vision||"not set"}</td>
@@ -152,11 +153,15 @@ tick();setInterval(tick,2000);
 def main() -> int:
     """Serve the live page and its data until stopped."""
     parser = argparse.ArgumentParser()
-    parser.add_argument("--root", type=Path, default=Path.home() / "marcus-experiments/piano-movers/step7")
-    parser.add_argument("--prefix", default="haiku-")
+    parser.add_argument("--root", type=Path, action="append",
+                        help="a folder of run folders; repeat for more (default: step7 and step8)")
+    parser.add_argument("--prefix", action="append", help="runs shown live; repeat for more (default: haiku-, mix-)")
     parser.add_argument("--port", type=int, default=8793)
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to let other machines on the network watch")
     args = parser.parse_args()
+    base = Path.home() / "marcus-experiments/piano-movers"
+    roots: list[Path] = args.root or [base / "step7", base / "step8"]
+    prefixes: list[str] = args.prefix or ["haiku-", "mix-"]
     logs: dict[Path, TurnLog] = {}
     lock = threading.Lock()
 
@@ -167,14 +172,15 @@ def main() -> int:
     def state() -> dict[str, Any]:
         with lock:
             now = time.time()
-            panels = [panel(runs, logs, *puzzle(runs[-1]), now) for runs in lanes(args.root, args.prefix).values()]
-            return {"batch": args.prefix.rstrip("-") + " batch", "panels": panels,
-                    "runs": catalogue(args.root, logs, now)}
+            panels = [panel(runs, logs, *puzzle(runs[-1]), now) for runs in lanes(roots, prefixes).values()]
+            return {"panels": panels, "runs": catalogue(roots, logs, now)}
 
     def frame(query: dict[str, list[str]]) -> dict[str, Any] | None:
         name = query.get("run", [""])[0]
-        run = args.root / name
-        if not name or "/" in name or name.startswith(".") or not (run / "turns.jsonl").exists():
+        if not name or "/" in name or name.startswith("."):
+            return None
+        run = next((root / name for root in roots if (root / name / "turns.jsonl").exists()), None)
+        if run is None:
             return None
         with lock:
             rows = logs.setdefault(run, TurnLog(run / "turns.jsonl")).refresh()

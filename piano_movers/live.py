@@ -12,6 +12,7 @@ cannot disturb a run.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 from typing import Any
 
@@ -124,33 +125,38 @@ def _result(run: Path) -> dict[str, Any] | None:
     return result
 
 
-def lanes(root: Path, prefix: str) -> dict[str, list[Path]]:
+def lanes(roots: list[Path], prefixes: list[str]) -> dict[str, list[Path]]:
     """
-    Group a batch's run folders into lanes by vision setting.
+    Group batches' run folders into lanes, one per setting, with its seeds in order.
 
     Parameters
     ----------
-    root : Path
-        The folder that holds the run folders.
-    prefix : str
-        Only folders whose names start with this belong to the batch.
+    roots : list[Path]
+        The folders that hold the run folders.
+    prefixes : list[str]
+        Only folders whose names start with one of these belong; lanes are
+        ordered by prefix, then by vision (grip, load, board), then by name.
 
     Returns
     -------
     dict[str, list[Path]]
-        For each vision setting with at least one started run, its run
-        folders in seed order. A run counts as started once it has a
-        ``config.json`` and a ``turns.jsonl``.
+        For each lane, named by its folders' common name without
+        ``-seedN``, its started run folders in seed order. A run counts as
+        started once it has a ``config.json`` and a ``turns.jsonl``.
     """
     found: dict[str, list[tuple[int, Path]]] = {}
-    for run in root.glob(prefix + "*"):
-        if not (run / "config.json").exists() or not (run / "turns.jsonl").exists():
-            continue
-        config = _config(run)
-        found.setdefault(str(config.get("vision", "grip")), []).append((int(config["seed"]), run))
+    rank: dict[str, tuple[int, int, str]] = {}
     order = {v: i for i, v in enumerate(VISIONS)}
-    return {vision: [run for _, run in sorted(runs)]
-            for vision, runs in sorted(found.items(), key=lambda item: order.get(item[0], len(order)))}
+    for root in roots:
+        for run in root.iterdir() if root.exists() else []:
+            which = next((i for i, prefix in enumerate(prefixes) if run.name.startswith(prefix)), None)
+            if which is None or not (run / "config.json").exists() or not (run / "turns.jsonl").exists():
+                continue
+            config = _config(run)
+            key = re.sub(r"-seed\d+$", "", run.name)
+            found.setdefault(key, []).append((int(config["seed"]), run))
+            rank[key] = (which, order.get(str(config.get("vision", "grip")), len(order)), key)
+    return {key: [run for _, run in sorted(found[key])] for key in sorted(found, key=lambda k: rank[k])}
 
 
 def scene(board: Board, load: Load, rows: list[dict[str, Any]]) -> dict[str, Any]:
@@ -170,7 +176,8 @@ def scene(board: Board, load: Load, rows: list[dict[str, Any]]) -> dict[str, Any
         ``walls`` as (x0, y0, x1, y1) boxes, ``arena`` (its right end and
         breadth), ``load`` as polygons, ``trail`` as the load's path,
         ``ants`` as one entry per holding ant with its body outlines, leg
-        lines and kind, and ``window``, a square that follows the load.
+        lines and kind (``"rule"`` for a place a rule agent holds in a mixed
+        colony), and ``window``, a box half again as wide as tall that follows the load.
     """
     last = rows[-1]
     x, y, theta = float(last["x"]), float(last["y"]), float(last["theta"])
@@ -180,21 +187,24 @@ def scene(board: Board, load: Load, rows: list[dict[str, Any]]) -> dict[str, Any
     pulls = _rotate(normal, np.array(last["phi"], dtype=float) + theta)
     faces = _rotate(normal, theta)
     ants = []
+    rule_places = set(last.get("rule_places") or [])
     for i, kind in enumerate(ant_kinds(rows)):
         if kind is None:
             continue
         way = faces[[i]] if kind == "holding" else pulls[[i]]
+        if i in rule_places:
+            kind = "rule"
         bodies, lines = ant_shapes(here[[i]], way, 0.3)
         ants.append({"kind": kind, "bodies": [[list(p) for p in b] for b in bodies],
                      "lines": [[list(p) for p in seg] for seg in lines]})
     step = max(1, len(rows) // TRAIL_POINTS)
     trail = [[float(r["x"]), float(r["y"])] for r in rows[::step]] + [[x, y]]
-    half = 0.75 * load.length
+    half, tall = 0.75 * load.length, 0.5 * load.length
     return {
         "walls": [list(w) for w in board.walls(0.0)],
         "arena": [board.slit2 + board.wall + 1.3 * load.length, board.breadth],
         "load": [polygon(rect, x, y, theta).tolist() for rect in load.body_parts()],
-        "trail": trail, "ants": ants, "window": [x - half, x + half, y - half, y + half],
+        "trail": trail, "ants": ants, "window": [x - half, x + half, y - tall, y + tall],
     }
 
 
@@ -237,13 +247,37 @@ def brain(config: dict[str, Any]) -> str:
     Returns
     -------
     str
-        For example ``"Haiku 5.5, thinking off"`` or ``"rule ants (no model)"``.
+        For example ``"Haiku 5.5, thinking off"``, ``"Haiku 5.5, thinking off,
+        plus 3 dice-rolling ants"`` or ``"rule ants (no model)"``.
     """
     model = config.get("model")
     if config.get("brain") == "rule" or not model:
         return "rule ants (no model)"
     name = str(model).removeprefix("claude-").replace("-", " ", 1).replace("-", ".").title()
-    return f"{name}, thinking {'off' if config.get('thinking') == 'disabled' else 'on'}"
+    label = f"{name}, thinking {'off' if config.get('thinking') == 'disabled' else 'on'}"
+    extra = extra_ants(config)
+    return f"{label}, {extra}" if extra else label
+
+
+def extra_ants(config: dict[str, Any]) -> str | None:
+    """
+    Describe a mixed colony's non-AI ants, for a reader.
+
+    Parameters
+    ----------
+    config : dict[str, Any]
+        The run's saved settings.
+
+    Returns
+    -------
+    str or None
+        For example ``"plus 3 dice-rolling ants"``; ``None`` for a colony
+        with no rule agents.
+    """
+    count = int(config.get("rule_ants") or 0)
+    if not count:
+        return None
+    return f"plus {count} {'dice-rolling ants' if config.get('rule_kind') == 'dice' else 'ants that only hold on'}"
 
 
 def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: float) -> dict[str, Any]:
@@ -279,7 +313,8 @@ def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: f
     last = rows[-1]
     kinds = ant_kinds(rows)
     return {
-        "run": run.name, "vision": config.get("vision"), "seed": config["seed"], "brain": brain(config),
+        "run": run.name, "lane": re.sub(r"-seed\d+$", "", run.name), "vision": config.get("vision"), "seed": config["seed"], "brain": brain(config),
+        "extra": extra_ants(config),
         "model": config.get("model"), "cap": config.get("cap_usd"), "max_turns": config.get("max_turns"),
         "turn": last["turn"], "t": last["t"], "state": last["state"], "spent": last["spent"],
         "status": outcome(run, now),
@@ -325,14 +360,14 @@ def panel(runs: list[Path], logs: dict[Path, TurnLog], board: Board, load: Load,
     return {**view(current, rows, board, load, now), "finished": finished}
 
 
-def catalogue(root: Path, logs: dict[Path, TurnLog], now: float) -> list[dict[str, Any]]:
+def catalogue(roots: list[Path], logs: dict[Path, TurnLog], now: float) -> list[dict[str, Any]]:
     """
-    List every run under ``root`` that has a turn record, newest first.
+    List every run under ``roots`` that has a turn record, newest first.
 
     Parameters
     ----------
-    root : Path
-        The folder that holds the run folders.
+    roots : list[Path]
+        The folders that hold the run folders.
     logs : dict[Path, TurnLog]
         Turn readers kept between calls; filled as needed.
     now : float
@@ -346,7 +381,7 @@ def catalogue(root: Path, logs: dict[Path, TurnLog], now: float) -> list[dict[st
         has a result, and when its record last grew.
     """
     found = []
-    for run in root.iterdir():
+    for run in [run for root in roots if root.exists() for run in root.iterdir()]:
         if not (run / "config.json").exists() or not (run / "turns.jsonl").exists():
             continue
         rows = logs.setdefault(run, TurnLog(run / "turns.jsonl")).refresh()

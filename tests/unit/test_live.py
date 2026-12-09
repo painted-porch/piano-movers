@@ -71,8 +71,8 @@ class TestLanes:
         make_run(tmp_path, "haiku-grip-seed1", "grip", 1, [row(1, [EMPTY] * SITES)],
                  {"stopped_by": "solved", "turns": 614, "spent_usd": 0.41, "path_dcor": 115.6})
         make_run(tmp_path, "haiku-grip-seed2", "grip", 2, [row(1, [EMPTY] * SITES), row(2, [EMPTY] * SITES)])
-        found = lanes(tmp_path, "haiku-")
-        assert (found["grip"][-1].name, len(found["grip"])) == ("haiku-grip-seed2", 2)
+        found = lanes([tmp_path], ["haiku-"])
+        assert (found["haiku-grip"][-1].name, len(found["haiku-grip"])) == ("haiku-grip-seed2", 2)
 
     def test_panel_reports_turn_status_and_totals(self, tmp_path: Path) -> None:
         """The panel for a running seed gives its turn, its status and its event totals so far."""
@@ -127,7 +127,7 @@ class TestPastRuns:
         new = make_run(tmp_path, "haiku-grip-seed1", "grip", 1, [row(1, [EMPTY] * SITES)])
         os.utime(old / "turns.jsonl", (NOW - 500, NOW - 500))
         os.utime(new / "turns.jsonl", (NOW, NOW))
-        assert [r["run"] for r in catalogue(tmp_path, {}, NOW)] == ["haiku-grip-seed1", "ai-nothink-grip-seed1"]
+        assert [r["run"] for r in catalogue([tmp_path], {}, NOW)] == ["haiku-grip-seed1", "ai-nothink-grip-seed1"]
 
     def test_view_of_a_run_without_event_records_has_no_totals(self, tmp_path: Path) -> None:
         """A run made before events were recorded reports no totals, rather than zero events."""
@@ -135,3 +135,19 @@ class TestPastRuns:
         del rows[0]["events"]
         run = make_run(tmp_path, "ai-small-seed1", "grip", 1, rows)
         assert view(run, rows, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD, NOW)["totals"] is None
+
+
+class TestMixedColonies:
+    """Test suite for showing mixed colonies."""
+
+    def test_each_arm_gets_its_own_lane_after_the_earlier_batch(self, tmp_path: Path) -> None:
+        """Two arms at the same vision are separate lanes, ordered after the batch named first."""
+        make_run(tmp_path, "haiku-load-seed1", "load", 1, [row(1, [EMPTY] * SITES)])
+        make_run(tmp_path, "mix-hold-load-seed1", "load", 1, [row(1, [EMPTY] * SITES)])
+        make_run(tmp_path, "mix-dice-load-seed1", "load", 1, [row(1, [EMPTY] * SITES)])
+        assert list(lanes([tmp_path], ["haiku-", "mix-"])) == ["haiku-load", "mix-dice-load", "mix-hold-load"]
+
+    def test_brain_names_the_extra_ants(self) -> None:
+        """A mixed colony's label says how many extra ants it has and what they do."""
+        config = {"brain": "model", "model": "claude-haiku-5-5", "thinking": "disabled", "rule_ants": 3, "rule_kind": "hold"}
+        assert brain(config) == "Haiku 5.5, thinking off, plus 3 ants that only hold on"
