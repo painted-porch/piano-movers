@@ -176,13 +176,13 @@ def main() -> int:
     """Serve the live page and its data until stopped."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--root", type=Path, action="append",
-                        help="a folder of run folders; repeat for more (default: step7, step8 and step9)")
+                        help="a folder of run folders; repeat for more (default: step7 to step11)")
     parser.add_argument("--prefix", action="append", help="runs shown live; repeat for more (default: haiku-, mix-, base-, think-)")
     parser.add_argument("--port", type=int, default=8793)
     parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to let other machines on the network watch")
     args = parser.parse_args()
     base = Path.home() / "marcus-experiments/piano-movers"
-    roots: list[Path] = args.root or [base / "step7", base / "step8", base / "step9", base / "step10"]
+    roots: list[Path] = args.root or [base / "step7", base / "step8", base / "step9", base / "step10", base / "step11"]
     prefixes: list[str] = args.prefix or ["haiku-", "mix-", "base-", "think-"]
     logs: dict[Path, TurnLog] = {}
     lock = threading.Lock()
