@@ -8,9 +8,11 @@ place, pointing the way it pulls: orange while it still knows the way, blue
 when it pulls, grey when it holds on without pulling. Below: the run's
 spending, for model runs.
 
+Extra ants that are not AI (in mixed colonies) are drawn purple.
+
 Usage
 -----
-    .venv/bin/python scripts/step7_video.py RUN_DIR [--fps 10]
+    .venv/bin/python scripts/step7_video.py RUN_DIR [--fps 10] [--out VIDEO.mp4]
 """
 
 from __future__ import annotations
@@ -18,6 +20,7 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
+import tempfile
 from pathlib import Path
 
 import matplotlib
@@ -34,6 +37,8 @@ from step4_puzzle import CONDITIONS
 from piano_movers.ants import EMPTY, LIFTER, PULLER, _rotate, sites_on_outline
 from piano_movers.drawing import ant_shapes
 from piano_movers.geometry import Board, Load, polygon
+from piano_movers.live import brain as brain_label
+from piano_movers.live import sight
 from piano_movers.states import fully_out
 
 INFORMED_SECONDS = 1 / 0.09
@@ -67,7 +72,9 @@ def near_wall(board: Board, point: np.ndarray) -> bool:
         if (dx * dx + dy * dy) ** 0.5 < KNOCK_DISTANCE:
             return True
     return False
-COLOURS = {"informed": "#e67e22", "pulling": "#2c6fbb", "holding": "#9a9a9a"}
+COLOURS = {"informed": "#e67e22", "pulling": "#2c6fbb", "holding": "#9a9a9a", "rule": "#8e44ad"}
+SEES = {"grip": "each feels only its own grip", "load": "each sees the whole load",
+        "board": "each sees the whole board", "none": "they read no view"}
 
 
 def draw(ax: Axes, board: Board, load: Load, turns: list[dict[str, object]], k: int,
@@ -98,9 +105,13 @@ def draw(ax: Axes, board: Board, load: Load, turns: list[dict[str, object]], k: 
     here = np.array([x, y]) + _rotate(pos, theta)
     pulls, faces = _rotate(normal, phi + theta), _rotate(normal, theta)
     t = float(row["t"])  # type: ignore[arg-type]
-    kinds = {"informed": [], "pulling": [], "holding": []}  # type: dict[str, list[int]]
+    kinds = {"informed": [], "pulling": [], "holding": [], "rule": []}  # type: dict[str, list[int]]
+    rule = set(row.get("rule_places") or [])  # type: ignore[call-overload]
     for i, role in enumerate(roles):
         if role == EMPTY:
+            continue
+        if i in rule:
+            kinds["rule"].append(i)
             continue
         knows = t - joined.get(i, t) < INFORMED_SECONDS
         kinds["holding" if role == LIFTER else ("informed" if knows else "pulling")].append(i)
@@ -108,7 +119,7 @@ def draw(ax: Axes, board: Board, load: Load, turns: list[dict[str, object]], k: 
     for kind, idx in kinds.items():
         for i in idx:
             alpha = FADE_IN[ages[i]] if ages.get(i, len(FADE_IN)) < len(FADE_IN) else 1.0
-            way = faces[[i]] if kind == "holding" else pulls[[i]]
+            way = faces[[i]] if kind == "holding" or (kind == "rule" and role == LIFTER) else pulls[[i]]
             bodies, lines = ant_shapes(here[[i]], way, 0.3)
             ax.add_collection(LineCollection(lines, colors="#2b2b2b", linewidths=0.6, zorder=3, alpha=alpha))
             ax.add_collection(PolyCollection(bodies, facecolors=COLOURS[kind], edgecolors="#2b2b2b", linewidths=0.3,
@@ -132,18 +143,19 @@ def draw(ax: Axes, board: Board, load: Load, turns: list[dict[str, object]], k: 
 
 
 def main() -> int:
-    """Render the run's video into its folder."""
+    """Render the run's video, into its folder or to --out."""
     parser = argparse.ArgumentParser()
     parser.add_argument("run", type=Path)
     parser.add_argument("--fps", type=int, default=10)
     parser.add_argument("--name", default="colony.mp4", help="the video's file name in the run folder")
+    parser.add_argument("--out", type=Path, help="write the video here instead of into the run folder")
     args = parser.parse_args()
     config = json.loads((args.run / "config.json").read_text())
     turns = [json.loads(line) for line in (args.run / "turns.jsonl").read_text().splitlines()]
     board, load, _, _ = CONDITIONS[config["condition"]]
-    brain = "AI ants (" + str(config["model"]) + ")" if config["brain"] == "model" else "rule-following ants"
-    frames = args.run / f"video-frames-{args.name}"
-    frames.mkdir(exist_ok=True)
+    brain = brain_label(config)
+    scratch = tempfile.TemporaryDirectory(prefix="piano-video-")
+    frames = Path(scratch.name)
     joined: dict[int, float] = {}
     previous = [EMPTY] * len(turns[0]["roles"])
     half = 0.75 * load.length
@@ -195,29 +207,29 @@ def main() -> int:
                           f"{totals['let_go']} let go", fontsize=10)
         spent = f"   spent ${float(row['spent']):.2f}" if config["brain"] == "model" else ""
         group = str(config["condition"]).replace(", with skirt", " group, skirted load").replace(", no skirt", " group")
-        sees = {"grip": "each feels only its own grip", "load": "each sees the whole load",
-                "board": "each sees the whole board"}[str(config.get("vision", "grip"))]
-        fig.suptitle(f"{brain} carrying the load ({sees}): {group}, seed {config['seed']}   "
-                     f"{int(row['t'] // 60)} min {row['t'] % 60:04.1f} s{spent}   (one frame a second, "
-                     f"{args.fps}x real time)", fontsize=11)
+        sees = SEES.get(str(sight(config) or "grip"), "")
+        fig.suptitle(f"{brain[0].upper() + brain[1:]} carrying the load ({sees})\n"
+                     f"{group}, seed {config['seed']}   {int(row['t'] // 60)} min {row['t'] % 60:04.1f} s{spent}   "
+                     f"(one frame a second, {args.fps}x real time)", fontsize=11)
         handles = [Line2D([], [], color=COLOURS["informed"], lw=3, label="just arrived, knows the way"),
                    Line2D([], [], color=COLOURS["pulling"], lw=3, label="pulling"),
                    Line2D([], [], color=COLOURS["holding"], lw=3, label="holding on, not pulling"),
                    Line2D([], [], color="#d62728", lw=3, label="knocked off by a wall"),
                    Line2D([], [], color="#bdbdbd", lw=3, label="let go"),
                    Line2D([], [], color="#c9a227", lw=2, label="path of the load")]
-        fig.legend(handles=handles, loc="lower center", ncol=6, frameon=False, fontsize=9,
+        if config.get("rule_ants"):
+            handles.insert(3, Line2D([], [], color=COLOURS["rule"], lw=3, label="extra ant that is not AI"))
+        fig.legend(handles=handles, loc="lower center", ncol=len(handles), frameon=False, fontsize=9,
                    bbox_to_anchor=(0.5, 0.035))
         fig.text(0.5, 0.008, "Ants are drawn to scale (3 mm), but in the simulation an ant takes up no space: "
                  "only the load hits the walls.", ha="center", fontsize=9, style="italic")
         fig.savefig(frames / f"{n:05d}.png", dpi=90)
         plt.close(fig)
-    video = args.run / args.name
+    video = args.out or args.run / args.name
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-framerate", str(args.fps), "-i", str(frames / "%05d.png"),
-                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", str(video)], check=True)
-    for frame in frames.iterdir():
-        frame.unlink()
-    frames.rmdir()
+                    "-vf", "scale=trunc(iw/2)*2:trunc(ih/2)*2", "-pix_fmt", "yuv420p", "-f", "mp4", str(video)],
+                   check=True)
+    scratch.cleanup()
     print(video, f"{len(turns) / args.fps:.0f} s of video")
     return 0
 

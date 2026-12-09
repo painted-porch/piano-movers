@@ -18,6 +18,8 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
+import sys
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -28,6 +30,7 @@ from urllib.parse import parse_qs, urlparse
 from step4_puzzle import CONDITIONS
 
 from piano_movers.live import TurnLog, catalogue, lanes, panel, view
+from piano_movers.videos import Videos
 
 PAGE = r"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -58,7 +61,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .controls{display:flex;align-items:center;gap:10px;margin:10px 0}
 .controls input[type=range]{flex:1}
 .controls button,.controls select{font-size:13px;border:1px solid var(--line);border-radius:6px;padding:4px 10px;background:var(--card)}
-.close{border:1px solid var(--line);border-radius:6px;padding:3px 10px;background:var(--card);font-size:13px}
+.close{border:1px solid var(--line);border-radius:6px;padding:3px 10px;background:var(--card);font-size:13px;cursor:pointer}.close:disabled{cursor:progress;color:var(--muted)}
 .views{display:grid;grid-template-columns:2fr 1fr;gap:12px;align-items:start}
 @media (max-width:760px){.views{grid-template-columns:1fr}}
 .tablewrap{padding:0 20px;overflow-x:auto}
@@ -72,7 +75,7 @@ footer i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-ri
 </style></head><body>
 <header><h1>Piano movers, live</h1><p id="sub">Loading…</p></header>
 <section id="replay"><div class="top"><div><h2 class="title"></h2><div class="sees"></div></div>
-<div><span class="pill"></span> <button class="close" id="close">Back to live</button></div></div>
+<div><span class="pill"></span> <button class="close" id="video" title="Download this run as an MP4 video, drawn from its record (made the first time it is asked for, in a minute or two)">Download video</button> <button class="close" id="close">Back to live</button></div></div>
 <div class="controls"><button id="play">Play</button><input id="slider" type="range" min="1" value="1" aria-label="turn">
 <select id="speed" aria-label="speed"><option value="1">1 turn a step</option><option value="5" selected>5 turns a step</option><option value="20">20 turns a step</option></select></div>
 <div class="stats"></div><div class="views"><div><canvas class="whole"></canvas><div class="cap ev"></div></div><div><canvas class="zoom"></canvas><div class="cap">Following the load, magnified.</div></div></div></section>
@@ -146,7 +149,17 @@ while(want){const w=want;want=null;try{const r=await fetch(`frame?run=${encodeUR
 R.querySelector(".title").textContent=`${frame.run}: ${frame.vision==="none"?"no model":frame.vision?cap(frame.vision)+" vision":"vision not set"}, seed ${frame.seed}`;
 R.querySelector(".sees").textContent=`${sees(frame.vision)} · ${frame.brain}`;slider.max=frame.turns;slider.value=frame.turn;fill(R,frame,frame.turns);
 history.replaceState(null,"",`#replay=${frame.run}&turn=${frame.turn}`)}busy=false}
-function openReplay(name,turn){R.classList.add("open");stop();show(name,turn);document.querySelectorAll("#runs tr").forEach(t=>t.classList.toggle("on",t.dataset.run===name))}
+const vbtn=document.getElementById("video");
+async function getVideo(){if(!frame)return;const name=frame.run,q=`run=${encodeURIComponent(name)}`,t0=Date.now();vbtn.disabled=true;
+for(;;){let s;try{s=(await (await fetch(`video?${q}`,{cache:"no-store"})).json()).status}catch(e){s="failed"}
+if(!frame||frame.run!==name)break;
+if(s==="ready"){const a=document.createElement("a");a.href=`video.mp4?${q}`;a.download=`${name}.mp4`;document.body.appendChild(a);a.click();a.remove();vbtn.textContent="Download video";break}
+if(s==="unfinished"){vbtn.textContent="Video when the run ends";break}
+if(s!=="rendering"){vbtn.textContent="Video failed; try again";break}
+vbtn.textContent=`Making the video… ${Math.round((Date.now()-t0)/1000)} s`;await new Promise(r=>setTimeout(r,2000))}
+vbtn.disabled=false}
+vbtn.onclick=getVideo;
+function openReplay(name,turn){R.classList.add("open");vbtn.textContent="Download video";vbtn.disabled=false;stop();show(name,turn);document.querySelectorAll("#runs tr").forEach(t=>t.classList.toggle("on",t.dataset.run===name))}
 function stop(){playing=false;playBtn.textContent="Play"}
 async function play(){playing=true;playBtn.textContent="Pause";if(frame&&frame.turn>=frame.turns)await show(frame.run,1);
 while(playing&&frame){const next=Math.min(frame.turns,frame.turn+Number(document.getElementById("speed").value));await show(frame.run,next);
@@ -184,11 +197,21 @@ def main() -> int:
             panels = [panel(runs, logs, *puzzle(runs[-1]), now) for runs in lanes(roots, prefixes).values()]
             return {"panels": panels, "runs": catalogue(roots, logs, now)}
 
-    def frame(query: dict[str, list[str]]) -> dict[str, Any] | None:
+    def find(query: dict[str, list[str]]) -> Path | None:
         name = query.get("run", [""])[0]
         if not name or "/" in name or name.startswith("."):
             return None
-        run = next((root / name for root in roots if (root / name / "turns.jsonl").exists()), None)
+        return next((root / name for root in roots if (root / name / "turns.jsonl").exists()), None)
+
+    def render(run: Path, out: Path) -> None:
+        script = Path(__file__).resolve().parent / "step7_video.py"
+        subprocess.run([sys.executable, str(script), str(run), "--out", str(out)], check=True, capture_output=True,
+                       cwd=script.parent.parent)
+
+    videos = Videos(base / "videos", render)
+
+    def frame(query: dict[str, list[str]]) -> dict[str, Any] | None:
+        run = find(query)
         if run is None:
             return None
         with lock:
@@ -209,6 +232,25 @@ def main() -> int:
                     self.send_error(404)
                     return
                 body, kind = json.dumps(found).encode(), "application/json"
+            elif url.path == "/video":
+                run = find(parse_qs(url.query))
+                if run is None:
+                    self.send_error(404)
+                    return
+                body, kind = json.dumps({"status": videos.request(run)}).encode(), "application/json"
+            elif url.path == "/video.mp4":
+                run = find(parse_qs(url.query))
+                if run is None or videos.request(run) != "ready":
+                    self.send_error(404)
+                    return
+                body, kind = videos.path(run).read_bytes(), "video/mp4"
+                self.send_response(200)
+                self.send_header("Content-Type", kind)
+                self.send_header("Content-Disposition", f'attachment; filename="{run.name}.mp4"')
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+                return
             elif url.path in ("/", "/index.html"):
                 body, kind = PAGE.encode(), "text/html; charset=utf-8"
             else:
