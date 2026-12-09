@@ -83,7 +83,7 @@ class TestThinking:
     """Test suite for asking the model with its thinking turned off."""
 
     def test_thinking_off_is_sent(self, tmp_path: Path) -> None:
-        """With thinking off, each request says thinking is disabled."""
+        """With thinking off, each request asks for no thinking before answering (between tool calls only)."""
         sent: list[dict[str, object]] = []
         client = FakeClient("ACTION: HOLD")
 
@@ -95,7 +95,7 @@ class TestThinking:
         brain = ModelAnts(client, model="m", price=(2.0, 10.0), max_tokens=4096, cap_usd=1.0,
                           record=tmp_path / "c.jsonl", thinking="disabled")
         brain.decide_batch([("a", SENSE)])
-        assert sent[0]["thinking"] == {"type": "disabled"} and sent[0]["max_tokens"] == 4096
+        assert sent[0]["thinking"] == {"type": "between_tools"} and sent[0]["max_tokens"] == 4096
 
     def test_default_thinking_sends_no_setting(self, tmp_path: Path) -> None:
         """By default no thinking setting is sent, so the model does as shipped."""

@@ -51,7 +51,10 @@ class ModelAnts:
         The vision setting, which picks the instructions (:func:`system_prompt`).
     thinking : str
         ``"default"`` sends no thinking setting, so the model does as shipped;
-        ``"disabled"`` asks it to answer without thinking first.
+        ``"disabled"`` asks it to answer without thinking first. On Sonnet 5.5
+        that is ``{"type": "between_tools"}``: the API refuses
+        ``{"type": "disabled"}`` for this model and names this setting
+        instead, which thinks only between tool calls (these ants use no tools).
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
@@ -98,7 +101,7 @@ class ModelAnts:
             request: dict[str, Any] = {"model": self.model, "max_tokens": self.max_tokens, "system": self.system,
                                        "messages": [{"role": "user", "content": prompt}]}
             if self.thinking == "disabled":
-                request["thinking"] = {"type": "disabled"}
+                request["thinking"] = {"type": "between_tools"}
             reply = self.client.messages.create(**request)
         except Exception as error:  # noqa: BLE001 - a failed call is a turn with no answer, charged its worst case
             with self._lock:
