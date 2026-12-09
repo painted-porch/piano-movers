@@ -5,7 +5,10 @@ Same set-up as step 5 (a private kernel per run, every agent on its own MCP
 session, one-second turns, each holding agent told only what its own grip
 senses), with either ``--brain rule`` (the model ant's rule; free) or
 ``--brain model`` (each holding agent asks the model; spends money, up to
-``--cap-usd``). The run stops when every part of the load is past the second
+``--cap-usd``). With ``--rule-ants N`` a model colony is mixed: N of the
+agents play the rule (or, with ``--rule-kind hold``, the rule with every pull
+turned into holding on) and the rest ask the model; ``turns.jsonl`` then
+names the places the rule agents hold each turn. The run stops when every part of the load is past the second
 wall (the turn the paper's state h was first reached is also recorded), at
 ``--max-turns``, or when the next turn's calls could pass the cap.
 
@@ -42,6 +45,7 @@ from step4_puzzle import CONDITIONS
 from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
+from piano_movers.mixed import mixed_batch, no_pull
 from piano_movers.model_ants import MODELS, BudgetSpent, ModelAnts
 from piano_movers.rule_turns import rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
@@ -65,19 +69,27 @@ def main() -> int:
     parser.add_argument("--model", choices=sorted(MODELS), default="claude-sonnet-5-5")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--server-python", required=True)
+    parser.add_argument("--rule-ants", type=int, default=0,
+                        help="this many of the agents play the paper's rule instead of asking the model")
+    parser.add_argument("--rule-kind", choices=("dice", "hold"), default="dice",
+                        help="dice: the paper's rule; hold: the same rule with every pull turned into holding on")
     args = parser.parse_args()
     if args.brain == "model" and args.cap_usd <= 0:
         raise SystemExit("a model run needs --cap-usd")
     args.out.mkdir(parents=True, exist_ok=False)
     condition = f"{args.size}, with skirt"
     board_geom, load, params, r_av = CONDITIONS[condition]
-    agents = [f"ant-{i:03d}" for i in range(args.agents)]
+    if not 0 <= args.rule_ants <= args.agents:
+        raise SystemExit("--rule-ants must be between 0 and --agents")
+    agents = [f"rule-{i:03d}" if i < args.rule_ants else f"ant-{i:03d}" for i in range(args.agents)]
+    rule_set = set(agents[:args.rule_ants])
     code = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
     config = {"brain": args.brain, "model": args.model if args.brain == "model" else None, "price": MODELS[args.model],
               "max_tokens": args.max_tokens, "thinking": args.thinking, "cap_usd": args.cap_usd, "condition": condition, "agents": len(agents),
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
               "checkout": str(args.checkout), "vision": args.vision,
+              "rule_ants": args.rule_ants, "rule_kind": args.rule_kind if args.rule_ants else None,
               "instructions_sha256": hashlib.sha256(system_prompt(args.vision).encode()).hexdigest()}
     (args.out / "config.json").write_text(json.dumps(config, indent=2))
     key = os.environ.get("CLAUDE_API_KEY")
@@ -128,7 +140,8 @@ def main() -> int:
             ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), args.model, MODELS[args.model],
                              args.max_tokens, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision,
                              thinking=args.thinking)
-            batch = ants.decide_batch
+            asked = ants.decide_batch
+            batch = mixed_batch(asked, rule_set, rule if args.rule_kind == "dice" else no_pull(rule)) if rule_set else asked
         runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch,
                             vision=args.vision)
         runner.opened.add(0)
@@ -152,6 +165,7 @@ def main() -> int:
                     "roles": world.colony.role.tolist(), "phi": world.colony.phi.tolist(),
                     "spent": ants.spent if ants else 0.0, "wall_seconds": round(time.perf_counter() - started, 3),
                     "events": runner.last_events,
+                    "rule_places": sorted(g.place for a, g in runner.grips.items() if a in rule_set),
                 }) + "\n")
                 sink.flush()
                 if where == h and reached_h is None:
