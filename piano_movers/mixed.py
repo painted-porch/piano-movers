@@ -66,3 +66,32 @@ def mixed_batch(batch: DecideBatch, rule_agents: set[str], rule: Decide) -> Deci
         return [rule(agent, sense) if agent in rule_agents else next(model_answers) for agent, sense in asks]
 
     return decide
+
+
+def colony_agents(agents: int, rule_ants: int) -> list[str]:
+    """
+    Name a colony's agents, with the rule agents spread evenly among them.
+
+    The turn runner hands open grips to idle agents in turn, starting at
+    agent 1 on the first turn, so rule agents at the front of the list would
+    take the run's first grips. Spread out at 0, agents/rule_ants, ..., they
+    take their share and nothing more, and agent 1 is a model agent as in
+    a colony with none.
+
+    Parameters
+    ----------
+    agents : int
+        How many agents in all.
+    rule_ants : int
+        How many of them play the rule; 0 to ``agents``.
+
+    Returns
+    -------
+    list[str]
+        ``rule-NNN`` for a rule agent and ``ant-NNN`` for a model agent, where
+        NNN is its position.
+    """
+    if not 0 <= rule_ants <= agents:
+        raise ValueError("rule_ants must be between 0 and agents")
+    rule = {i * agents // rule_ants for i in range(rule_ants)} if rule_ants else set()
+    return [f"rule-{i:03d}" if i in rule else f"ant-{i:03d}" for i in range(agents)]

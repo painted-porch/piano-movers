@@ -45,7 +45,7 @@ from step4_puzzle import CONDITIONS
 from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
-from piano_movers.mixed import mixed_batch, no_pull
+from piano_movers.mixed import colony_agents, mixed_batch, no_pull
 from piano_movers.model_ants import MODELS, BudgetSpent, ModelAnts
 from piano_movers.rule_turns import rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
@@ -81,8 +81,8 @@ def main() -> int:
     board_geom, load, params, r_av = CONDITIONS[condition]
     if not 0 <= args.rule_ants <= args.agents:
         raise SystemExit("--rule-ants must be between 0 and --agents")
-    agents = [f"rule-{i:03d}" if i < args.rule_ants else f"ant-{i:03d}" for i in range(args.agents)]
-    rule_set = set(agents[:args.rule_ants])
+    agents = colony_agents(args.agents, args.rule_ants)
+    rule_set = {a for a in agents if a.startswith("rule-")}
     code = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
     config = {"brain": args.brain, "model": args.model if args.brain == "model" else None, "price": MODELS[args.model],

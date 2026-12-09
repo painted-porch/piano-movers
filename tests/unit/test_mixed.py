@@ -4,7 +4,7 @@ Unit tests for the mixed colony: a few rule agents among model agents.
 
 import pytest
 
-from piano_movers.mixed import mixed_batch, no_pull
+from piano_movers.mixed import colony_agents, mixed_batch, no_pull
 from piano_movers.world import Action, GripSense
 
 pytestmark = pytest.mark.unit
@@ -52,3 +52,15 @@ class TestNoPull:
     def test_let_go_is_kept(self) -> None:
         """Letting go is left as it is, so these agents come and go like rule agents."""
         assert no_pull(lambda agent, s: Action("let_go"))("rule-000", sense()).kind == "let_go"
+
+
+class TestColonyAgents:
+    """Test suite for colony_agents."""
+
+    def test_rule_agents_are_spread_out(self) -> None:
+        """Three rule agents in thirty sit at 0, 10 and 20."""
+        assert [i for i, a in enumerate(colony_agents(30, 3)) if a.startswith("rule")] == [0, 10, 20]
+
+    def test_first_agent_to_grab_is_a_model_agent(self) -> None:
+        """Agent 1, who takes the first grip of a run, asks the model as in a colony with no rule agents."""
+        assert colony_agents(30, 3)[1] == "ant-001"
