@@ -177,3 +177,11 @@ class TestMixedColonies:
         """A mixed colony's label says how many extra ants it has and what they do."""
         config = {"brain": "model", "model": "claude-haiku-5-5", "thinking": "disabled", "rule_ants": 3, "rule_kind": "hold"}
         assert brain(config) == "Haiku 5.5, thinking off, plus 3 ants that only hold on"
+
+
+class TestThinkingLabel:
+    """Test suite for naming the thinking setting of a run."""
+
+    def test_brain_names_high_thinking(self) -> None:
+        """A run made with thinking at high effort says so."""
+        assert brain({"brain": "model", "model": "claude-haiku-5-5", "thinking": "high"}) == "Haiku 5.5, thinking high"

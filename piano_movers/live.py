@@ -235,6 +235,10 @@ def outcome(run: Path, now: float) -> str:
     return "running"
 
 
+THINKING_LABELS = {"disabled": "off", "high": "high"}
+"""How a run's thinking setting is named; any other setting is the model's default, thinking on."""
+
+
 def brain(config: dict[str, Any]) -> str:
     """
     Name what drove a run's ants, for a reader.
@@ -257,7 +261,7 @@ def brain(config: dict[str, Any]) -> str:
     if config.get("brain") == "rule" or not model:
         return "rule ants (no model)"
     name = str(model).removeprefix("claude-").replace("-", " ", 1).replace("-", ".").title()
-    label = f"{name}, thinking {'off' if config.get('thinking') == 'disabled' else 'on'}"
+    label = f"{name}, thinking {THINKING_LABELS.get(str(config.get('thinking')), 'on')}"
     extra = extra_ants(config)
     return f"{label}, {extra}" if extra else label
 

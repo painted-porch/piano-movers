@@ -132,3 +132,40 @@ class TestThinking:
         ModelAnts(client, model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=1.0,
                   record=tmp_path / "c.jsonl").decide_batch([("a", SENSE)])
         assert "thinking" not in sent[0]
+
+
+class TestThinkingHigh:
+    """Test suite for asking the model to think at high effort before answering."""
+
+    @staticmethod
+    def sent_with(tmp_path: Path, thinking: str) -> tuple[dict[str, object], dict[str, object]]:
+        """Ask one agent with the given thinking setting; return the request sent and the call recorded."""
+        sent: list[dict[str, object]] = []
+        client = FakeClient("ACTION: HOLD")
+
+        def create(**kwargs: object) -> SimpleNamespace:
+            sent.append(kwargs)
+            reply = client.create(**kwargs)
+            reply.content.insert(0, SimpleNamespace(type="thinking", thinking=""))
+            return reply
+
+        client.messages = SimpleNamespace(create=create)
+        ModelAnts(client, model="claude-haiku-5-5", price=(0.10, 0.50), max_tokens=16000, cap_usd=1.0,
+                  record=tmp_path / "c.jsonl", thinking=thinking).decide_batch([("a", SENSE)])
+        return sent[0], json.loads((tmp_path / "c.jsonl").read_text().splitlines()[0])
+
+    def test_high_sends_high_effort(self, tmp_path: Path) -> None:
+        """Thinking 'high' asks for high effort and leaves Haiku's adaptive thinking on."""
+        request, _ = self.sent_with(tmp_path, "high")
+        assert (request.get("output_config"), "thinking" in request) == ({"effort": "high"}, False)
+
+    def test_each_call_records_how_many_thinking_blocks_came_back(self, tmp_path: Path) -> None:
+        """The call record counts the reply's thinking blocks, so a run shows the model really thought."""
+        _, row = self.sent_with(tmp_path, "high")
+        assert row["thinking_blocks"] == 1
+
+    def test_unknown_thinking_setting_is_refused(self, tmp_path: Path) -> None:
+        """A misspelt setting fails at once rather than running a colony at the wrong effort."""
+        with pytest.raises(ValueError):
+            ModelAnts(FakeClient("x"), model="m", price=(1.0, 1.0), max_tokens=1, cap_usd=1.0,
+                      record=tmp_path / "c.jsonl", thinking="hihg")

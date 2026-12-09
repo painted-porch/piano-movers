@@ -46,7 +46,7 @@ from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
 from piano_movers.mixed import colony_agents, mixed_batch, no_pull
-from piano_movers.model_ants import MODELS, BudgetSpent, ModelAnts
+from piano_movers.model_ants import MODELS, THINKING, BudgetSpent, ModelAnts
 from piano_movers.rule_turns import dice_decide, rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
 from piano_movers.turns import TurnRunner
@@ -66,7 +66,8 @@ def main() -> int:
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
     parser.add_argument("--max-tokens", type=int, default=1024)
-    parser.add_argument("--thinking", choices=("default", "disabled"), default="default")
+    parser.add_argument("--thinking", choices=THINKING, default="default",
+                        help="default: as shipped; disabled: answer without thinking; high: adaptive thinking at high effort")
     parser.add_argument("--model", choices=sorted(MODELS), default="claude-sonnet-5-5")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--server-python", required=True)
