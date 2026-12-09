@@ -262,6 +262,27 @@ def brain(config: dict[str, Any]) -> str:
     return f"{label}, {extra}" if extra else label
 
 
+def sight(config: dict[str, Any]) -> str | None:
+    """
+    Name what a run's ants are shown, for a reader.
+
+    Parameters
+    ----------
+    config : dict[str, Any]
+        The run's saved settings.
+
+    Returns
+    -------
+    str or None
+        ``"none"`` for rule and pure-chance ants, which decide without reading
+        any view whatever vision the settings name; otherwise the vision
+        setting, or None for a run made before the setting existed.
+    """
+    if config.get("brain") in ("rule", "dice"):
+        return "none"
+    return config.get("vision")
+
+
 def extra_ants(config: dict[str, Any]) -> str | None:
     """
     Describe a mixed colony's non-AI ants, for a reader.
@@ -316,7 +337,7 @@ def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: f
     last = rows[-1]
     kinds = ant_kinds(rows)
     return {
-        "run": run.name, "lane": re.sub(r"-seed\d+$", "", run.name), "vision": config.get("vision"), "seed": config["seed"], "brain": brain(config),
+        "run": run.name, "lane": re.sub(r"-seed\d+$", "", run.name), "vision": sight(config), "seed": config["seed"], "brain": brain(config),
         "extra": extra_ants(config),
         "model": config.get("model"), "cap": config.get("cap_usd"), "max_turns": config.get("max_turns"),
         "turn": last["turn"], "t": last["t"], "state": last["state"], "spent": last["spent"],
@@ -380,8 +401,9 @@ def catalogue(roots: list[Path], logs: dict[Path, TurnLog], now: float) -> list[
     -------
     list[dict[str, Any]]
         One entry per run: its folder name, what drove it, vision, seed,
-        status, turns so far, spend so far, the load's path length when it
-        has a result, and when its record last grew.
+        status, turns and spend (from the result once the run has one, since
+        the turn record can lack the last turn), the load's path length when
+        it has a result, and when its record last grew.
     """
     found = []
     for run in [run for root in roots if root.exists() for run in root.iterdir()]:
@@ -391,8 +413,10 @@ def catalogue(roots: list[Path], logs: dict[Path, TurnLog], now: float) -> list[
         if not rows:
             continue
         config, result = _config(run), _result(run)
-        found.append({"run": run.name, "brain": brain(config), "vision": config.get("vision"),
-                      "seed": config["seed"], "status": outcome(run, now), "turns": len(rows),
-                      "spent": rows[-1]["spent"], "path": result["path_dcor"] if result else None,
+        found.append({"run": run.name, "brain": brain(config), "vision": sight(config),
+                      "seed": config["seed"], "status": outcome(run, now),
+                      "turns": result["turns"] if result else len(rows),
+                      "spent": result["spent_usd"] if result else rows[-1]["spent"],
+                      "path": result["path_dcor"] if result else None,
                       "updated": (run / "turns.jsonl").stat().st_mtime})
     return sorted(found, key=lambda entry: -entry["updated"])

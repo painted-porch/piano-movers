@@ -64,7 +64,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .tablewrap{padding:0 20px;overflow-x:auto}
 table{border-collapse:collapse;width:100%;background:var(--card);border:1px solid var(--line);border-radius:10px;font-variant-numeric:tabular-nums}
 th,td{text-align:left;padding:6px 10px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:500;font-size:12px}
-td.num,th.num{text-align:right}tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}tbody tr.on{background:#eef3fb}
+td.num,th.num{text-align:right}th[data-key]{padding:0}th[data-key] button{all:unset;cursor:pointer;display:block;padding:6px 10px;width:100%;box-sizing:border-box}th.num[data-key] button{text-align:right}th[data-key] button:hover{color:var(--ink,#222)}th[data-key] button:focus-visible{outline:2px solid var(--pulling);outline-offset:-2px}th[aria-sort] button{color:var(--ink,#222);font-weight:600}tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}tbody tr.on{background:#eef3fb}
 td .link{border:0;background:none;padding:0;color:var(--pulling);text-decoration:underline}
 .ok{color:var(--good)}.bad{color:var(--warn)}.live{color:var(--pulling)}
 footer{display:flex;flex-wrap:wrap;gap:16px;padding:16px 20px 20px;color:var(--muted);font-size:12px}
@@ -77,16 +77,16 @@ footer i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-ri
 <select id="speed" aria-label="speed"><option value="1">1 turn a step</option><option value="5" selected>5 turns a step</option><option value="20">20 turns a step</option></select></div>
 <div class="stats"></div><div class="views"><div><canvas class="whole"></canvas><div class="cap ev"></div></div><div><canvas class="zoom"></canvas><div class="cap">Following the load, magnified.</div></div></div></section>
 <main id="lanes"></main>
-<h3>Every run</h3><p class="sees" style="margin:-4px 20px 8px">Click a run to replay it from the first turn. Newest first.</p>
-<div class="tablewrap"><table><thead><tr><th>Run</th><th>Ants driven by</th><th>Vision</th><th class="num">Seed</th><th>Outcome</th>
-<th class="num">Turns</th><th class="num">Spent</th><th class="num">Path (d_cor)</th></tr></thead><tbody id="runs"></tbody></table></div>
+<h3>Every run</h3><p class="sees" style="margin:-4px 20px 8px">Click a run to replay it from the first turn. Click a column heading to sort by it; click again to reverse. Newest first until you sort.</p>
+<div class="tablewrap"><table><thead><tr><th data-key="run">Run</th><th data-key="brain">Ants driven by</th><th data-key="vision">Vision</th><th class="num" data-key="seed">Seed</th><th data-key="status">Outcome</th>
+<th class="num" data-key="turns">Turns</th><th class="num" data-key="spent">Spent</th><th class="num" data-key="path" title="How far the load travelled, sliding and turning, counted in widths of the second chamber (the paper's Eq. 2). Shorter means a more direct route.">Path (chamber widths)</th></tr></thead><tbody id="runs"></tbody></table></div>
 <footer><span><i style="background:var(--informed)"></i>just arrived, knows the way</span>
 <span><i style="background:var(--pulling)"></i>pulling</span><span><i style="background:var(--holding)"></i>holding on, not pulling</span>
 <span><i style="background:var(--rule)"></i>extra ant that is not AI (rolls dice, or only holds on)</span>
 <span><i style="background:var(--trail)"></i>path of the load</span>
 <span>Ants drawn to scale (3 mm); in the simulation an ant takes up no space.</span></footer>
 <script>
-const SEES={grip:"each feels only its own grip",load:"each sees the whole load",board:"each sees the whole board"};
+const SEES={none:"they read no view",grip:"each feels only its own grip",load:"each sees the whole load",board:"each sees the whole board"};
 const STATE={a:"start chamber",b:"dead end",c:"long bar through slit 1",e:"upright in chamber 2","e'":"upright in chamber 2",
 f:"short bar through slit 2",g:"long bar through slit 2",h:"through slit 2"};
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -124,17 +124,26 @@ async function tick(){try{const r=await fetch("state",{cache:"no-store"});last=a
 function render(d){for(const p of d.panels)lane("lane-"+p.lane);
 document.getElementById("sub").textContent=`${d.panels.length} running settings, updated ${new Date().toLocaleTimeString()}`;
 for(const p of d.panels){const el=lane("lane-"+p.lane);
-el.querySelector("h2").textContent=`${cap(p.vision)} vision${p.extra?", "+p.extra:""}, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain.split(", plus")[0]}`;
+el.querySelector("h2").textContent=`${p.vision==="none"?p.brain.split(" (")[0].replace(/^./,c=>c.toUpperCase()):cap(p.vision)+" vision"}${p.extra?", "+p.extra:""}, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain.split(", plus")[0]}`;
 fill(el,p);el.querySelector(".ev").textContent+=" Below: following the load, magnified.";
 el.querySelector(".done").innerHTML=p.finished.map(f=>`<button class="chip ${f.stopped_by==="solved"?"solved":""}" data-run="${f.run}" title="Replay seed ${f.seed}">seed ${f.seed}: ${f.stopped_by}, ${f.turns} turns, $${f.spent.toFixed(2)} ▸</button>`).join("")}
-document.getElementById("runs").innerHTML=d.runs.map(r=>`<tr data-run="${r.run}" class="${frame&&frame.run===r.run?"on":""}"><td><button class="link">${r.run}</button></td><td>${r.brain}</td><td>${r.vision||"not set"}</td>
+table(d.runs)}
+let sortKey=null,sortDir=1;
+const sortVal=(r,k)=>k==="vision"?(r.vision||""):k==="path"?(r.path==null?Infinity:r.path):r[k];
+function table(runs){const rows=sortKey?[...runs].sort((a,b)=>{const x=sortVal(a,sortKey),y=sortVal(b,sortKey);
+return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sortDir}):runs;
+document.querySelectorAll("th[data-key]").forEach(th=>{if(th.dataset.key===sortKey)th.setAttribute("aria-sort",sortDir>0?"ascending":"descending");else th.removeAttribute("aria-sort");
+th.querySelector(".arrow").textContent=th.dataset.key===sortKey?(sortDir>0?" ▲":" ▼"):""});
+document.getElementById("runs").innerHTML=rows.map(r=>`<tr data-run="${r.run}" class="${frame&&frame.run===r.run?"on":""}"><td><button class="link">${r.run}</button></td><td>${r.brain}</td><td>${r.vision||"not set"}</td>
 <td class="num">${r.seed}</td><td class="${kind(r.status)}">${r.status}</td><td class="num">${r.turns}</td><td class="num">$${r.spent.toFixed(2)}</td><td class="num">${r.path==null?"":r.path.toFixed(1)}</td></tr>`).join("")}
+document.querySelectorAll("th[data-key]").forEach(th=>{const b=document.createElement("button");b.type="button";b.innerHTML=th.innerHTML+'<span class="arrow"></span>';th.textContent="";th.appendChild(b);
+b.onclick=()=>{const k=th.dataset.key;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1}last&&table(last.runs)}});
 document.getElementById("runs").addEventListener("click",e=>{const tr=e.target.closest("tr[data-run]");if(tr){openReplay(tr.dataset.run,1);scrollTo({top:0,behavior:"smooth"})}});
 const R=document.getElementById("replay"),slider=document.getElementById("slider"),playBtn=document.getElementById("play");
 let playing=false,want=null,busy=false;
 async function show(name,turn){want={name,turn};if(busy)return;busy=true;
 while(want){const w=want;want=null;try{const r=await fetch(`frame?run=${encodeURIComponent(w.name)}&turn=${w.turn}`,{cache:"no-store"});if(!r.ok)throw new Error(r.status);frame=await r.json()}catch(e){R.querySelector(".sees").textContent="Could not load that run: "+e;break}
-R.querySelector(".title").textContent=`${frame.run}: ${frame.vision?cap(frame.vision)+" vision":"vision not set"}, seed ${frame.seed}`;
+R.querySelector(".title").textContent=`${frame.run}: ${frame.vision==="none"?"no model":frame.vision?cap(frame.vision)+" vision":"vision not set"}, seed ${frame.seed}`;
 R.querySelector(".sees").textContent=`${sees(frame.vision)} · ${frame.brain}`;slider.max=frame.turns;slider.value=frame.turn;fill(R,frame,frame.turns);
 history.replaceState(null,"",`#replay=${frame.run}&turn=${frame.turn}`)}busy=false}
 function openReplay(name,turn){R.classList.add("open");stop();show(name,turn);document.querySelectorAll("#runs tr").forEach(t=>t.classList.toggle("on",t.dataset.run===name))}

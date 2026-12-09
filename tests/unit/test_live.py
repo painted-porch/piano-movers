@@ -10,7 +10,18 @@ import pytest
 
 from piano_movers.ants import EMPTY, LIFTER, PULLER
 from piano_movers.geometry import ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD
-from piano_movers.live import STALE_SECONDS, TurnLog, ant_kinds, brain, catalogue, lanes, outcome, panel, view
+from piano_movers.live import (
+    STALE_SECONDS,
+    TurnLog,
+    ant_kinds,
+    brain,
+    catalogue,
+    lanes,
+    outcome,
+    panel,
+    sight,
+    view,
+)
 
 pytestmark = pytest.mark.unit
 
@@ -129,6 +140,13 @@ class TestPastRuns:
         os.utime(new / "turns.jsonl", (NOW, NOW))
         assert [r["run"] for r in catalogue([tmp_path], {}, NOW)] == ["haiku-grip-seed1", "ai-nothink-grip-seed1"]
 
+    def test_catalogue_takes_turns_and_spend_of_a_finished_run_from_its_result(self, tmp_path: Path) -> None:
+        """A finished run shows the turns and spend its result records, not a count of logged turns."""
+        make_run(tmp_path, "haiku-load-seed1", "load", 1, [row(1, [EMPTY] * SITES), row(2, [EMPTY] * SITES)],
+                 {"stopped_by": "spending cap: $0.98 spent", "turns": 3, "spent_usd": 0.98, "path_dcor": 5.0})
+        got = catalogue([tmp_path], {}, NOW)[0]
+        assert (got["turns"], got["spent"]) == (3, 0.98)
+
     def test_view_of_a_run_without_event_records_has_no_totals(self, tmp_path: Path) -> None:
         """A run made before events were recorded reports no totals, rather than zero events."""
         rows = [row(1, [EMPTY] * SITES)]
@@ -150,6 +168,10 @@ class TestMixedColonies:
     def test_brain_names_pure_chance_ants(self) -> None:
         """A pure-chance baseline run is named as such, not as rule ants."""
         assert brain({"brain": "dice", "model": "claude-sonnet-5-5"}) == "pure-chance ants (no model)"
+
+    def test_sight_of_ants_without_a_model_is_none(self) -> None:
+        """Rule and pure-chance ants read no view, whatever vision the run's settings name."""
+        assert [sight({"brain": b, "vision": "grip"}) for b in ("rule", "dice", "model")] == ["none", "none", "grip"]
 
     def test_brain_names_the_extra_ants(self) -> None:
         """A mixed colony's label says how many extra ants it has and what they do."""
