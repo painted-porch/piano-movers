@@ -116,7 +116,8 @@ class TestThinking:
         """The price table holds the per-million-token prices the runs charge against their caps."""
         from piano_movers.model_ants import MODELS
 
-        assert MODELS == {"claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
+        assert MODELS == {"claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50),
+                          "claude-opus-5-5": (4.0, 20.0), "claude-fable-5-2": (8.0, 40.0)}
 
     def test_default_thinking_sends_no_setting(self, tmp_path: Path) -> None:
         """By default no thinking setting is sent, so the model does as shipped."""

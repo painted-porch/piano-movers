@@ -18,6 +18,10 @@ What it leaves in OUT_DIR: ``plan.json`` (settings and the picked moments),
 ``calls.jsonl`` (every call), ``summary.json`` (counts per brain, vision and
 situation, beside what the Haiku ants actually chose in the run).
 
+Other brains (``--brain opus --brain fable``) can be asked the same moments
+again (``--moments-from`` an earlier ``plan.json``), for one situation only
+(``--situation``).
+
 Usage
 -----
     .venv/bin/python scripts/step8_stuck_probe.py OUT_DIR            # plan only
@@ -46,12 +50,16 @@ STEP7 = Path.home() / "marcus-experiments/piano-movers/step7"
 SOURCES = {"load": ["haiku-load-seed1", "haiku-load-seed2"], "board": ["haiku-board-seed1", "haiku-board-seed2"]}
 SITUATIONS = {"stuck in the dead end": {"b"}, "in the start chamber": {"a"}}
 #: name, model, thinking setting (None sends none), output allowance, estimated dollars per call.
-BRAINS: list[tuple[str, str, dict[str, str] | None, int, float]] = [
-    ("Haiku 5.5, thinking off", "claude-haiku-5-5", {"type": "disabled"}, 4096, 0.00022),
-    ("Haiku 5.5, thinking on", "claude-haiku-5-5", {"type": "adaptive"}, 8192, 0.0011),
-    ("Sonnet 5.5, thinking off", "claude-sonnet-5-5", {"type": "between_tools"}, 4096, 0.005),
-    ("Sonnet 5.5, thinking on", "claude-sonnet-5-5", {"type": "adaptive"}, 8192, 0.015),
-]
+BRAIN_TABLE: dict[str, tuple[str, str, dict[str, str] | None, int, float]] = {
+    "haiku-off": ("Haiku 5.5, thinking off", "claude-haiku-5-5", {"type": "disabled"}, 4096, 0.00022),
+    "haiku-on": ("Haiku 5.5, thinking on", "claude-haiku-5-5", {"type": "adaptive"}, 8192, 0.0011),
+    "sonnet-off": ("Sonnet 5.5, thinking off", "claude-sonnet-5-5", {"type": "between_tools"}, 4096, 0.005),
+    "sonnet-on": ("Sonnet 5.5, thinking on", "claude-sonnet-5-5", {"type": "adaptive"}, 8192, 0.015),
+    # Opus 5.5 and Fable 5.2 cannot turn thinking off; no setting is sent, so each thinks at its default effort.
+    "opus": ("Opus 5.5, thinking (default effort)", "claude-opus-5-5", None, 8192, 0.028),
+    "fable": ("Fable 5.2, thinking (default effort)", "claude-fable-5-2", None, 8192, 0.056),
+}
+DEFAULT_BRAINS = ("haiku-off", "haiku-on", "sonnet-off", "sonnet-on")
 FIRST = 10
 TOO_DEAR = 1.5
 
@@ -66,19 +74,28 @@ def main() -> int:
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--workers", type=int, default=8)
     parser.add_argument("--seed", type=int, default=8)
+    parser.add_argument("--brain", action="append", choices=sorted(BRAIN_TABLE),
+                        help="brains to ask, cheapest first; repeat (default: the two Haiku and two Sonnet settings)")
+    parser.add_argument("--moments-from", type=Path, help="reuse the moments of an earlier probe's plan.json")
+    parser.add_argument("--situation", choices=sorted(SITUATIONS), help="ask only the moments of one situation")
     args = parser.parse_args()
     board = CONDITIONS["small, with skirt"][0]
+    brains = [BRAIN_TABLE[key] for key in (args.brain or DEFAULT_BRAINS)]
     moments: list[dict[str, Any]] = []
-    for vision, runs in SOURCES.items():
+    for vision, runs in SOURCES.items() if args.moments_from is None else []:
         for situation, states in SITUATIONS.items():
             found = [m for run in runs for m in load_moments(STEP7 / run, states)]
             for m in pick(found, args.per, args.seed):
                 moments.append({**m, "vision": vision, "situation": situation, "id": len(moments)})
+    if args.moments_from is not None:
+        moments = json.loads(args.moments_from.read_text())["moments"]
+    if args.situation is not None:
+        moments = [m for m in moments if m["situation"] == args.situation]
     asks = len(moments) * args.repeats
-    estimate = sum(est for *_, est in BRAINS) * asks
+    estimate = sum(est for *_, est in brains) * asks
     print(f"{len(moments)} moments x {args.repeats} repeats = {asks} calls per brain; "
           f"estimated ${estimate:.2f} in all; stop line ${args.stop_usd:.2f}")
-    for name, *_, est in BRAINS:
+    for name, *_, est in brains:
         print(f"  {name}: about ${est * asks:.2f}")
     if not args.go:
         return 0
@@ -87,8 +104,8 @@ def main() -> int:
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
     (args.out / "plan.json").write_text(json.dumps({
         "piano_movers": code, "stop_usd": args.stop_usd, "repeats": args.repeats, "seed": args.seed,
-        "brains": [{"name": n, "model": m, "thinking": t, "max_tokens": k, "estimate_usd": e} for n, m, t, k, e in BRAINS],
-        "sources": SOURCES, "situations": {k: sorted(v) for k, v in SITUATIONS.items()}, "moments": moments,
+        "brains": [{"name": n, "model": m, "thinking": t, "max_tokens": k, "estimate_usd": e} for n, m, t, k, e in brains],
+        "sources": SOURCES, "moments_from": str(args.moments_from) if args.moments_from else None, "situations": {k: sorted(v) for k, v in SITUATIONS.items()}, "moments": moments,
     }, indent=1))
     import anthropic
 
@@ -136,7 +153,7 @@ def main() -> int:
         return (len(system_prompt(m["vision"]) + m["prompt"]) / 2 * price[0] + brain[3] * price[1]) / 1e6
 
     with ThreadPoolExecutor(max_workers=args.workers) as pool:
-        for brain in BRAINS:
+        for brain in brains:
             jobs = [(m, r) for r in range(args.repeats) for m in moments]
             done = 0
             while done < len(jobs) and not stopped:
@@ -173,7 +190,7 @@ def main() -> int:
     summary = {
         "stopped": stopped or None, "spent_usd": round(spent[0], 4), "stop_usd": args.stop_usd, "calls": len(rows),
         "failed": sum(not r["ok"] for r in rows),
-        "spent_by_brain": {n: round(sum(r["usd"] for r in rows if r["brain"] == n), 4) for n, *_ in BRAINS},
+        "spent_by_brain": {n: round(sum(r["usd"] for r in rows if r["brain"] == n), 4) for n, *_ in brains},
         "counts": [{"brain": b, "vision": v, "situation": s, **tally([a for a, _ in g], [t for _, t in g])}
                    for (b, v, s), g in groups.items()],
     }
