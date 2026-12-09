@@ -102,6 +102,7 @@ def main() -> int:
     parser.add_argument("--root", type=Path, default=Path.home() / "marcus-experiments/piano-movers/step7")
     parser.add_argument("--prefix", default="haiku-")
     parser.add_argument("--port", type=int, default=8793)
+    parser.add_argument("--host", default="127.0.0.1", help="0.0.0.0 to let other machines on the network watch")
     args = parser.parse_args()
     logs: dict[Path, TurnLog] = {}
     lock = threading.Lock()
@@ -134,8 +135,8 @@ def main() -> int:
         def log_message(self, *_: Any) -> None:
             return
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
-    print(f"live view at http://127.0.0.1:{args.port}/", flush=True)
+    server = ThreadingHTTPServer((args.host, args.port), Handler)
+    print(f"live view on {args.host}:{args.port}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
