@@ -19,6 +19,7 @@ from piano_movers.live import (
     lanes,
     outcome,
     panel,
+    scale,
     sight,
     view,
 )
@@ -177,6 +178,14 @@ class TestMixedColonies:
         """A mixed colony's label says how many extra ants it has and what they do."""
         config = {"brain": "model", "model": "claude-haiku-5-5", "thinking": "disabled", "rule_ants": 3, "rule_kind": "hold"}
         assert brain(config) == "Haiku 5.5, thinking off, plus 3 ants that only hold on"
+
+    def test_scale_names_the_large_load_and_colony_size(self) -> None:
+        """A large-load run is labelled with its load and its number of agents, so it is not mistaken for a small one."""
+        assert scale({"condition": "large, with skirt", "agents": 100}) == "large load, 100 agents"
+
+    def test_scale_of_a_small_load_run_is_none(self) -> None:
+        """Small-load runs, the usual kind, carry no extra label."""
+        assert scale({"condition": "small, with skirt", "agents": 30}) is None
 
 
 class TestThinkingLabel:

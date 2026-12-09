@@ -308,6 +308,26 @@ def extra_ants(config: dict[str, Any]) -> str | None:
     return f"plus {count} {'dice-rolling ants' if config.get('rule_kind') == 'dice' else 'ants that only hold on'}"
 
 
+def scale(config: dict[str, Any]) -> str | None:
+    """
+    Describe a run on the paper's large load, for a reader.
+
+    Parameters
+    ----------
+    config : dict[str, Any]
+        The run's saved settings.
+
+    Returns
+    -------
+    str or None
+        For example ``"large load, 100 agents"``; ``None`` for a run on the
+        small load, the usual kind.
+    """
+    if not str(config.get("condition", "")).startswith("large"):
+        return None
+    return f"large load, {config['agents']} agents"
+
+
 def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: float) -> dict[str, Any]:
     """
     Describe one run as it stood at the last of ``rows``.
@@ -342,7 +362,7 @@ def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: f
     kinds = ant_kinds(rows)
     return {
         "run": run.name, "lane": re.sub(r"-seed\d+$", "", run.name), "vision": sight(config), "seed": config["seed"], "brain": brain(config),
-        "extra": extra_ants(config),
+        "extra": extra_ants(config), "scale": scale(config),
         "model": config.get("model"), "cap": config.get("cap_usd"), "max_turns": config.get("max_turns"),
         "turn": last["turn"], "t": last["t"], "state": last["state"], "spent": last["spent"],
         "status": outcome(run, now),
@@ -418,7 +438,7 @@ def catalogue(roots: list[Path], logs: dict[Path, TurnLog], now: float) -> list[
             continue
         config, result = _config(run), _result(run)
         found.append({"run": run.name, "brain": brain(config), "vision": sight(config),
-                      "seed": config["seed"], "status": outcome(run, now),
+                      "scale": scale(config), "seed": config["seed"], "status": outcome(run, now),
                       "turns": result["turns"] if result else len(rows),
                       "spent": result["spent_usd"] if result else rows[-1]["spent"],
                       "path": result["path_dcor"] if result else None,

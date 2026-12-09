@@ -127,7 +127,7 @@ async function tick(){try{const r=await fetch("state",{cache:"no-store"});last=a
 function render(d){for(const p of d.panels)lane("lane-"+p.lane);
 document.getElementById("sub").textContent=`${d.panels.length} running settings, updated ${new Date().toLocaleTimeString()}`;
 for(const p of d.panels){const el=lane("lane-"+p.lane);
-el.querySelector("h2").textContent=`${p.vision==="none"?p.brain.split(" (")[0].replace(/^./,c=>c.toUpperCase()):cap(p.vision)+" vision"}${p.extra?", "+p.extra:""}, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain.split(", plus")[0]}`;
+el.querySelector("h2").textContent=`${p.vision==="none"?p.brain.split(" (")[0].replace(/^./,c=>c.toUpperCase()):cap(p.vision)+" vision"}${p.extra?", "+p.extra:""}${p.scale?", "+p.scale:""}, seed ${p.seed}`;el.querySelector(".sees").textContent=`${sees(p.vision)} · ${p.brain.split(", plus")[0]}`;
 fill(el,p);el.querySelector(".ev").textContent+=" Below: following the load, magnified.";
 el.querySelector(".done").innerHTML=p.finished.map(f=>`<button class="chip ${f.stopped_by==="solved"?"solved":""}" data-run="${f.run}" title="Replay seed ${f.seed}">seed ${f.seed}: ${f.stopped_by}, ${f.turns} turns, $${f.spent.toFixed(2)} ▸</button>`).join("")}
 table(d.runs)}
@@ -137,7 +137,7 @@ function table(runs){const rows=sortKey?[...runs].sort((a,b)=>{const x=sortVal(a
 return (typeof x==="number"&&typeof y==="number"?x-y:String(x).localeCompare(String(y),undefined,{numeric:true}))*sortDir}):runs;
 document.querySelectorAll("th[data-key]").forEach(th=>{if(th.dataset.key===sortKey)th.setAttribute("aria-sort",sortDir>0?"ascending":"descending");else th.removeAttribute("aria-sort");
 th.querySelector(".arrow").textContent=th.dataset.key===sortKey?(sortDir>0?" ▲":" ▼"):""});
-document.getElementById("runs").innerHTML=rows.map(r=>`<tr data-run="${r.run}" class="${frame&&frame.run===r.run?"on":""}"><td><button class="link">${r.run}</button></td><td>${r.brain}</td><td>${r.vision||"not set"}</td>
+document.getElementById("runs").innerHTML=rows.map(r=>`<tr data-run="${r.run}" class="${frame&&frame.run===r.run?"on":""}"><td><button class="link">${r.run}</button></td><td>${r.brain}${r.scale?", "+r.scale:""}</td><td>${r.vision||"not set"}</td>
 <td class="num">${r.seed}</td><td class="${kind(r.status)}">${r.status}</td><td class="num">${r.turns}</td><td class="num">$${r.spent.toFixed(2)}</td><td class="num">${r.path==null?"":r.path.toFixed(1)}</td></tr>`).join("")}
 document.querySelectorAll("th[data-key]").forEach(th=>{const b=document.createElement("button");b.type="button";b.innerHTML=th.innerHTML+'<span class="arrow"></span>';th.textContent="";th.appendChild(b);
 b.onclick=()=>{const k=th.dataset.key;if(sortKey===k)sortDir=-sortDir;else{sortKey=k;sortDir=1}last&&table(last.runs)}});
