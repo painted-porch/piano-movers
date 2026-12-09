@@ -5,7 +5,9 @@ Usage, from the repository root::
 
     .venv/bin/python site/build.py
 
-It writes ``site/piano-movers/``: a draft story (``index.html``) whose
+It writes ``site/piano-movers/``: a draft story (``index.html``), laid out
+like the site's other experiment pages (``page.css`` is the layout of "The
+First Pellet", copied from marcus-ai.dev on 2026-12-09), whose
 sections still waiting on results say so, the shared stylesheet, and one
 self-contained replay page per run shown. Every replay is drawn from the run's
 own ``turns.jsonl`` by :func:`piano_movers.replay.replay_data`.
@@ -141,56 +143,170 @@ STORY = """<!doctype html>
 <link rel="stylesheet" href="__FONTS__">
 <link rel="stylesheet" href="otr.css">
 <style>
-  body{margin:0;background:var(--bg);color:var(--body);font-family:var(--sans);font-size:19px;line-height:1.55;}
-  main{max-width:760px;margin:0 auto;padding:28px 16px 80px;}
-  h1{font-size:clamp(30px,5vw,44px);line-height:1.12;color:var(--ink);font-weight:600;margin:18px 0 14px;}
-  h2{font-size:26px;line-height:1.2;color:var(--ink);font-weight:600;margin:46px 0 10px;}
-  p{margin:0 0 14px;}
-  .draft{font-family:var(--mono);font-size:14px;color:var(--red);border:1.5px dashed var(--red);padding:10px 12px;margin:0 0 18px;background:var(--panel);}
-  .pending{font-family:var(--mono);font-size:14px;color:var(--amber);border:1px dashed var(--amber);padding:9px 12px;margin:12px 0 16px;background:var(--panel);}
-  figure{margin:18px 0 22px;}
-  .frame{position:relative;width:100%;aspect-ratio:16/8.2;background:var(--panel);border:1px solid var(--edge);}
-  .frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
-  figcaption{font-family:var(--mono);font-size:13.5px;color:var(--mute);margin-top:7px;line-height:1.45;}
+__PAGE_CSS__
+  .draft{font-family:var(--mono);font-size:14px;line-height:1.45;color:var(--red);border:1.5px dashed var(--red);padding:10px 12px;margin:0 0 18px;background:var(--panel);}
+  .pending{font-family:var(--mono);font-size:14px;line-height:1.45;color:var(--amber);border:1px dashed var(--amber);padding:9px 12px;margin:12px 0 16px;background:var(--panel);}
+  .reals{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 6px;align-items:start;}
+  .reals .col{display:flex;flex-direction:column;gap:14px;}
+  .reals h3{font-family:var(--mono);font-size:13px;font-weight:400;letter-spacing:.18em;text-transform:uppercase;color:var(--red);margin:0;}
+  .reals figure{margin:0;}
+  @media (max-width:560px){ .reals{grid-template-columns:1fr;} }
+  .reals .yt{position:relative;aspect-ratio:16/9;background:var(--inner);border:1px solid var(--line);}
+  .reals .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+  .reals figcaption{margin-top:6px;}
+  .credit{font-family:var(--mono);font-size:12.5px;color:var(--mute);line-height:1.45;margin-top:10px;}
   .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:13px;color:var(--mute);margin-top:6px;}
   .key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
 </style>
 </head>
 <body>
-<main>
-<p class="draft">DRAFT. Not for publication. Sections marked "waiting" depend on runs still going. Built __BUILT__ from piano-movers __COMMIT__.</p>
-<h1>Ants carry furniture through a maze without a word. Can AI agents?</h1>
-<p class="pending">Headline, opening and share card: to write once the dice-ant and hold-only runs are in.</p>
+<div id="otr-bar">
+  <span class="brand">PIANO MOVERS</span>
+  <span class="otr-label">Draft, not published</span>
+</div>
+<div class="otr-frame" aria-hidden="true"></div>
+<nav class="dots" id="dots" aria-label="Sections"></nav>
+<div id="scroller">
 
-<h2>The puzzle</h2>
-<p class="pending">To write: what Dreyer et al. (PNAS 2025) built, ants against people, the dead end, and the board the agents share instead of talking.</p>
-<figure><div class="frame"><iframe src="replay/rule.html" title="Replay: thirty ants following the ants' own rule" loading="lazy" scrolling="no"></iframe></div>
-<figcaption>__CAP_rule__</figcaption>__KEY__</figure>
+<section class="panel" id="p0"><div class="inner">
+  <div class="mh-block">
+    <div class="mh"><span class="mh-brand">Piano Movers</span><span class="mh-file">File № 6 · Dec 2026 · draft</span></div>
+    <div class="rule-strong" style="margin-top:9px"></div><div class="rule-hair"></div>
+  </div>
+  <p class="draft">DRAFT. Not for publication. Boxes marked "to write" or "waiting" are not finished; "waiting" depends on runs still going. Built __BUILT__ from piano-movers __COMMIT__.</p>
+  <span class="eyebrow">An experiment, with every run on the record</span>
+  <h1>Ants carry furniture through a maze without a word. <span class="grad">Can AI agents?</span></h1>
+  <p class="pending">Standfirst, headline wording and share card: to write once the dice-ant and hold-only runs are in.</p>
+</div></section>
 
-<h2>AI ants that feel only their own grip get the load out</h2>
-<figure><div class="frame"><iframe src="replay/grip.html" title="Replay: AI ants that feel only their grip" loading="lazy" scrolling="no"></iframe></div>
-<figcaption>__CAP_grip__</figcaption></figure>
-<p class="pending">To write: 5 of 5 solved with Claude Haiku 5.5 (M-0071).</p>
+<section class="panel" id="p1"><div class="inner">
+  <span class="eyebrow">The real experiment</span>
+  <h2>Ants and people, carrying the same T through the same slits</h2>
+  <p class="pending">To write: what Dreyer et al. (PNAS 2025) built, and what they found. Ant groups did better the larger they were; people did worse in groups when they could not talk, falling back on the most obvious moves.</p>
+  <div class="reals">
+__REALS__
+  </div>
+  <p class="credit">Videos: Ofer Feinerman's lab, Weizmann Institute of Science, shown from the lab's own YouTube channel. From T. Dreyer, A. Haluts, A. Korman, N. Gov, E. Fonio and O. Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", <i>PNAS</i> 122(1), e2414274121 (2025), <a href="https://doi.org/10.1073/pnas.2414274121">doi.org/10.1073/pnas.2414274121</a>. They are the authors' work, not ours.</p>
+</div></section>
 
-<h2>Let them see more, and they jam</h2>
-<figure><div class="frame"><iframe src="replay/load-stuck.html" title="Replay: AI ants that see the whole load" loading="lazy" scrolling="no"></iframe></div>
-<figcaption>__CAP_load-stuck__</figcaption></figure>
-<p class="pending">To write: the ants wait for someone else to move it ("I'll hold for now and watch for any movement or tug"), M-0073.</p>
+<section class="panel" id="p1b"><div class="inner">
+  <span class="eyebrow">The setup</span>
+  <h2>The same puzzle on a Marcus board</h2>
+  <p class="pending">To write: the simulation rebuilt from the paper's model, and the board the agents share instead of talking. This first run uses the ants' own rule, with no AI.</p>
+  <figure>
+    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/rule.html" title="Replay: thirty ants following the ants' own rule" loading="lazy" scrolling="no"></iframe><div class="fallback">Thirty ants following the ants' own rule carry the load out of the maze.</div></div>
+    <figcaption>__CAP_rule__</figcaption>
+    __KEY__
+  </figure>
+</div></section>
 
-<h2>Smarter brains push harder, the wrong way</h2>
-<p class="pending">To write, with a chart: the dead-end answers scored in the simulator (M-0079, M-0081). Opus 5.5 and Fable 5.2 push the load deeper; "pull toward the nest" is the wrong move from the dead end.</p>
+<section class="panel" id="p2"><div class="inner">
+  <span class="eyebrow">AI ants</span>
+  <h2>AI ants that feel only their own grip get the load out</h2>
+  <figure>
+    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/grip.html" title="Replay: AI ants that feel only their grip" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants that feel only their grip carry the load out.</div></div>
+    <figcaption>__CAP_grip__</figcaption>
+  </figure>
+  <p class="pending">To write: 5 of 5 solved with Claude Haiku 5.5 (M-0071).</p>
+</div></section>
 
-<h2>A few ants that roll dice</h2>
-<figure><div class="frame"><iframe src="replay/dice-load.html" title="Replay: AI ants with three dice-rolling ants" loading="lazy" scrolling="no"></iframe></div>
-<figcaption>__CAP_dice-load__</figcaption></figure>
-<p class="pending">Waiting: seeds 2 and 3 of the dice arms and all three hold-only check runs. The dice ants were rarely on the load when it left the dead end (M-0082), so this section may change entirely.</p>
+<section class="panel" id="p3"><div class="inner">
+  <span class="eyebrow">More to see</span>
+  <h2>Let them see more, and they jam</h2>
+  <figure>
+    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/load-stuck.html" title="Replay: AI ants that see the whole load" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants that see the whole load jam it in the dead end.</div></div>
+    <figcaption>__CAP_load-stuck__</figcaption>
+  </figure>
+  <p class="pending">To write: the ants wait for someone else to move it ("I'll hold for now and watch for any movement or tug"), M-0073.</p>
+</div></section>
 
-<h2>The limits, plainly</h2>
-<p class="pending">To write.</p>
-</main>
+<section class="panel" id="p4"><div class="inner">
+  <span class="eyebrow">Bigger models</span>
+  <h2>Smarter brains push harder, the wrong way</h2>
+  <p class="pending">To write, with a chart: the dead-end answers scored in the simulator (M-0079, M-0081). Opus 5.5 and Fable 5.2 push the load deeper; "pull toward the nest" is the wrong move from the dead end.</p>
+</div></section>
+
+<section class="panel" id="p5"><div class="inner">
+  <span class="eyebrow">The test</span>
+  <h2>A few ants that roll dice</h2>
+  <figure>
+    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/dice-load.html" title="Replay: AI ants with three dice-rolling ants" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants with three dice-rolling ants carry the load out.</div></div>
+    <figcaption>__CAP_dice-load__</figcaption>
+  </figure>
+  <p class="pending">Waiting: seeds 2 and 3 of the dice arms and all three hold-only check runs. The dice ants were rarely on the load when it left the dead end (M-0082), so this section may change entirely.</p>
+</div></section>
+
+<section class="panel" id="p6"><div class="inner">
+  <span class="eyebrow">Plainly</span>
+  <h2>The limits, plainly</h2>
+  <p class="pending">To write.</p>
+  <p class="foot" style="margin-top:14px">The replays are drawn from each run's own turn-by-turn record and are not animations of a rule. The models are Anthropic's Claude models, called through the public API as shipped. Anthropic took no part in this work, and nothing here implies its endorsement. Contact: <a href="mailto:info@graylabs.ai">info@graylabs.ai</a>.</p>
+</div></section>
+
+</div>
+<script>
+__DOTS_JS__
+</script>
 </body>
 </html>
 """
+
+DOTS_JS = r"""(function(){
+  "use strict";
+  var panels = Array.prototype.slice.call(document.querySelectorAll(".panel"));
+  var dots = document.getElementById("dots");
+  panels.forEach(function(p, i){
+    var a = document.createElement("a");
+    a.href = "#" + p.id;
+    a.setAttribute("aria-label", "Section " + (i + 1));
+    dots.appendChild(a);
+  });
+  var links = Array.prototype.slice.call(dots.children);
+  var io = new IntersectionObserver(function(entries){
+    entries.forEach(function(entry){
+      if (!entry.isIntersecting) { return; }
+      var i = panels.indexOf(entry.target);
+      links.forEach(function(l, k){ l.classList.toggle("on", k === i); });
+    });
+  }, {threshold: 0.3});
+  panels.forEach(function(p){ io.observe(p); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-anim]"), function(box){
+    var frame = box.querySelector("iframe");
+    if (!frame || !window.fetch) { return; }
+    fetch(frame.getAttribute("src"), {method: "HEAD"}).then(function(r){
+      if (!r.ok) { box.classList.add("missing"); }
+    }).catch(function(){ box.classList.add("missing"); });
+  });
+})();"""
+
+#: The lab's raw experiment videos (Ofer Feinerman's YouTube channel), in the paper's order.
+REALS = {
+    "Ants": [
+        ("wUw_NWk4rOA", "One ant", "A single ant tries the puzzle alone."),
+        ("ZNLtl6KdC34", "A small group of ants", "A few ants carry the T together."),
+        ("x85O9tRgyeQ", "A large group of ants", "Many ants carry it. Ant groups did better the larger they were."),
+    ],
+    "People": [
+        ("s7W-r8LNqfI", "One person", "One person, using memory and a plan, did better than one ant."),
+        ("LZNdl6jOm0k", "A large group of people", "Twenty-six people carry a larger copy together."),
+    ],
+}
+
+
+def reals() -> str:
+    """Return the embedded real-experiment videos, ants in one column and people in the other."""
+    columns = []
+    for heading, videos in REALS.items():
+        figures = "\n".join(
+            f'      <figure><div class="yt"><iframe src="https://www.youtube-nocookie.com/embed/{vid}" title="{title}:'
+            f' from the real experiment (Feinerman lab)" loading="lazy"'
+            f' allow="encrypted-media; picture-in-picture; fullscreen"'
+            f' referrerpolicy="strict-origin-when-cross-origin"></iframe></div>'
+            f'<figcaption><b>{title}.</b> {what}</figcaption></figure>'
+            for vid, title, what in videos)
+        columns.append(f'    <div class="col"><h3>{heading}</h3>\n{figures}\n    </div>')
+    return "\n".join(columns)
+
 
 KEY = ('<div class="key"><span><i style="background:#c27c1a"></i>just arrived, knows the way</span>'
        '<span><i style="background:#9c2b25"></i>pulling</span><span><i style="background:#8f887a"></i>holding on</span>'
@@ -245,7 +361,13 @@ def main() -> int:
         shutil.rmtree(OUT)
     (OUT / "replay").mkdir(parents=True)
     shutil.copy(HERE / "otr.css", OUT / "otr.css")
-    story = STORY.replace("__FONTS__", FONTS).replace("__KEY__", KEY)
+    end, breadth = board.slit2 + board.wall + 1.3 * load.length, board.breadth
+    # The replay draws the maze with a 3% margin all round under a 30 px strip; at the column's 640 px
+    # width that is this shape, so the maze fills the well's width with no bands at the sides.
+    pad = 0.03 * end
+    aspect = f"640/{round(640 * (breadth + 2 * pad) / (end + 2 * pad) + 30)}"
+    story = (STORY.replace("__FONTS__", FONTS).replace("__KEY__", KEY).replace("__ASPECT__", aspect)
+             .replace("__PAGE_CSS__", (HERE / "page.css").read_text()).replace("__DOTS_JS__", DOTS_JS).replace("__REALS__", reals()))
     for stem, shown in REPLAYS.items():
         run = RUNS / shown["record"]
         config = json.loads((run / "config.json").read_text())
