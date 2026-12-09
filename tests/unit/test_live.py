@@ -3,17 +3,19 @@ Unit tests for the live view: reading growing turn records and describing what t
 """
 
 import json
+import os
 from pathlib import Path
 
 import pytest
 
 from piano_movers.ants import EMPTY, LIFTER, PULLER
 from piano_movers.geometry import ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD
-from piano_movers.live import TurnLog, ant_kinds, lanes, panel
+from piano_movers.live import STALE_SECONDS, TurnLog, ant_kinds, brain, catalogue, lanes, outcome, panel, view
 
 pytestmark = pytest.mark.unit
 
 SITES = 6
+NOW = 2_000_000_000.0
 
 
 def row(turn: int, roles: list[int], state: str = "a", events: dict[str, list[int]] | None = None) -> dict[str, object]:
@@ -78,7 +80,8 @@ class TestLanes:
                 row(2, [EMPTY] * SITES, state="b", events={"knocked": [0]})]
         run = make_run(tmp_path, "haiku-load-seed1", "load", 1, rows)
         logs: dict[Path, TurnLog] = {}
-        got = panel([run], logs, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD)
+        os.utime(run / "turns.jsonl", (NOW, NOW))
+        got = panel([run], logs, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD, NOW)
         assert (got["turn"], got["state"], got["status"], got["totals"]) == (
             2, "b", "running", {"arrived": 1, "knocked": 1, "let_go": 0})
 
@@ -87,5 +90,48 @@ class TestLanes:
         done = make_run(tmp_path, "haiku-board-seed1", "board", 1, [row(1, [EMPTY] * SITES)],
                         {"stopped_by": "solved", "turns": 700, "spent_usd": 0.9, "path_dcor": 80.0})
         running = make_run(tmp_path, "haiku-board-seed2", "board", 2, [row(1, [EMPTY] * SITES)])
-        got = panel([done, running], {}, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD)
-        assert got["finished"] == [{"seed": 1, "stopped_by": "solved", "turns": 700, "spent": 0.9, "path": 80.0}]
+        got = panel([done, running], {}, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD, NOW)
+        assert got["finished"] == [{"run": "haiku-board-seed1", "seed": 1, "stopped_by": "solved", "turns": 700, "spent": 0.9, "path": 80.0}]
+
+
+class TestPastRuns:
+    """Test suite for describing finished and stopped runs."""
+
+    def test_outcome_shortens_a_spending_cap_reason(self, tmp_path: Path) -> None:
+        """A run stopped by its cap reads "spending cap", without the long explanation after it."""
+        run = make_run(tmp_path, "haiku-load-seed1", "load", 1, [row(1, [EMPTY] * SITES)],
+                       {"stopped_by": "spending cap: $0.99 spent; the next 6 calls could cost $0.01"})
+        assert outcome(run, NOW) == "spending cap"
+
+    def test_outcome_calls_a_silent_run_without_result_stopped_early(self, tmp_path: Path) -> None:
+        """A run with no result whose record stopped growing was stopped by hand, not still running."""
+        run = make_run(tmp_path, "ai-small-seed1", "grip", 1, [row(1, [EMPTY] * SITES)])
+        os.utime(run / "turns.jsonl", (NOW - STALE_SECONDS - 1, NOW - STALE_SECONDS - 1))
+        assert outcome(run, NOW) == "stopped early"
+
+    def test_brain_names_model_and_thinking(self) -> None:
+        """The model id becomes a readable name, with thinking on or off."""
+        assert brain({"brain": "model", "model": "claude-haiku-5-5", "thinking": "disabled"}) == "Haiku 5.5, thinking off"
+
+    def test_view_at_an_earlier_turn_counts_only_events_so_far(self, tmp_path: Path) -> None:
+        """Replaying a run up to turn 1 shows turn 1 and only the events that had happened by then."""
+        rows = [row(1, [PULLER] + [EMPTY] * (SITES - 1), events={"arrived": [0]}),
+                row(2, [EMPTY] * SITES, state="b", events={"knocked": [0]})]
+        run = make_run(tmp_path, "haiku-load-seed1", "load", 1, rows)
+        got = view(run, rows[:1], ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD, NOW)
+        assert (got["turn"], got["totals"]) == (1, {"arrived": 1, "knocked": 0, "let_go": 0})
+
+    def test_catalogue_lists_every_run_newest_first(self, tmp_path: Path) -> None:
+        """Runs from every batch appear, the most recently active first."""
+        old = make_run(tmp_path, "ai-nothink-grip-seed1", "grip", 1, [row(1, [EMPTY] * SITES)])
+        new = make_run(tmp_path, "haiku-grip-seed1", "grip", 1, [row(1, [EMPTY] * SITES)])
+        os.utime(old / "turns.jsonl", (NOW - 500, NOW - 500))
+        os.utime(new / "turns.jsonl", (NOW, NOW))
+        assert [r["run"] for r in catalogue(tmp_path, {}, NOW)] == ["haiku-grip-seed1", "ai-nothink-grip-seed1"]
+
+    def test_view_of_a_run_without_event_records_has_no_totals(self, tmp_path: Path) -> None:
+        """A run made before events were recorded reports no totals, rather than zero events."""
+        rows = [row(1, [EMPTY] * SITES)]
+        del rows[0]["events"]
+        run = make_run(tmp_path, "ai-small-seed1", "grip", 1, rows)
+        assert view(run, rows, ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD, NOW)["totals"] is None

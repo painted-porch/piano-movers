@@ -28,6 +28,8 @@ INFORMED_SECONDS = 1 / 0.09
 VISIONS = ("grip", "load", "board")
 #: At most this many points of the load's path are sent to the page.
 TRAIL_POINTS = 1500
+#: A run with no result whose turn record has not grown for this long has stopped.
+STALE_SECONDS = 120.0
 
 
 class TurnLog:
@@ -196,7 +198,98 @@ def scene(board: Board, load: Load, rows: list[dict[str, Any]]) -> dict[str, Any
     }
 
 
-def panel(runs: list[Path], logs: dict[Path, TurnLog], board: Board, load: Load) -> dict[str, Any]:
+def outcome(run: Path, now: float) -> str:
+    """
+    Say in a few words how a run ended, or that it is still going.
+
+    Parameters
+    ----------
+    run : Path
+        The run folder.
+    now : float
+        The current time, in seconds since the epoch.
+
+    Returns
+    -------
+    str
+        ``"solved"``, ``"spending cap"``, ``"max turns"`` or another reason
+        from ``results.json``; ``"running"`` while the turn record is still
+        growing; ``"stopped early"`` for a run with no result whose record
+        has not grown for :data:`STALE_SECONDS` (one stopped by hand).
+    """
+    result = _result(run)
+    if result is not None:
+        return str(result["stopped_by"]).split(":")[0]
+    if now - (run / "turns.jsonl").stat().st_mtime > STALE_SECONDS:
+        return "stopped early"
+    return "running"
+
+
+def brain(config: dict[str, Any]) -> str:
+    """
+    Name what drove a run's ants, for a reader.
+
+    Parameters
+    ----------
+    config : dict[str, Any]
+        The run's saved settings.
+
+    Returns
+    -------
+    str
+        For example ``"Haiku 5.5, thinking off"`` or ``"rule ants (no model)"``.
+    """
+    model = config.get("model")
+    if config.get("brain") == "rule" or not model:
+        return "rule ants (no model)"
+    name = str(model).removeprefix("claude-").replace("-", " ", 1).replace("-", ".").title()
+    return f"{name}, thinking {'off' if config.get('thinking') == 'disabled' else 'on'}"
+
+
+def view(run: Path, rows: list[dict[str, Any]], board: Board, load: Load, now: float) -> dict[str, Any]:
+    """
+    Describe one run as it stood at the last of ``rows``.
+
+    Parameters
+    ----------
+    run : Path
+        The run folder.
+    rows : list[dict[str, Any]]
+        Its turns up to the moment shown; must not be empty.
+    board, load : Board, Load
+        The puzzle.
+    now : float
+        The current time, in seconds since the epoch.
+
+    Returns
+    -------
+    dict[str, Any]
+        The run's settings, the turn shown, its state, spend, status (see
+        :func:`outcome`), whether the load is fully out, holder and puller
+        counts, event totals up to that turn (``None`` for a run made before
+        events were recorded) and :func:`scene`.
+    """
+    config = _config(run)
+    totals: dict[str, int] | None = None
+    if "events" in rows[-1]:
+        totals = {"arrived": 0, "knocked": 0, "let_go": 0}
+        for r in rows:
+            for key in totals:
+                totals[key] += len((r.get("events") or {}).get(key, []))
+    last = rows[-1]
+    kinds = ant_kinds(rows)
+    return {
+        "run": run.name, "vision": config.get("vision"), "seed": config["seed"], "brain": brain(config),
+        "model": config.get("model"), "cap": config.get("cap_usd"), "max_turns": config.get("max_turns"),
+        "turn": last["turn"], "t": last["t"], "state": last["state"], "spent": last["spent"],
+        "status": outcome(run, now),
+        "out": fully_out(board, load, float(last["x"]), float(last["y"]), float(last["theta"])),
+        "holding": sum(k is not None for k in kinds), "pulling": sum(k in ("pulling", "informed") for k in kinds),
+        "totals": totals, "scene": scene(board, load, rows),
+    }
+
+
+def panel(runs: list[Path], logs: dict[Path, TurnLog], board: Board, load: Load, now: float) -> dict[str, Any]:
     """
     Describe one lane: its current seed in full, and its finished seeds in brief.
 
@@ -208,14 +301,14 @@ def panel(runs: list[Path], logs: dict[Path, TurnLog], board: Board, load: Load)
         Turn readers kept between calls, one per run folder; filled as needed.
     board, load : Board, Load
         The puzzle.
+    now : float
+        The current time, in seconds since the epoch.
 
     Returns
     -------
     dict[str, Any]
-        The current seed's settings, turn, state, spend, status (``"running"``
-        or how it stopped), whether the load is fully out, holder and puller
-        counts, event totals and :func:`scene`; and ``finished``, one entry per
-        other finished seed.
+        :func:`view` of the current seed (the first without a result, else
+        the last), and ``finished``, one entry per other finished seed.
     """
     current = runs[-1]
     for run in runs:
@@ -226,25 +319,42 @@ def panel(runs: list[Path], logs: dict[Path, TurnLog], board: Board, load: Load)
     for run in runs:
         result = _result(run)
         if run != current and result is not None:
-            finished.append({"seed": int(_config(run)["seed"]), "stopped_by": result["stopped_by"],
-                             "turns": result["turns"], "spent": result["spent_usd"],
-                             "path": result["path_dcor"]})
-    log = logs.setdefault(current, TurnLog(current / "turns.jsonl"))
-    rows = log.refresh()
-    config = _config(current)
-    result = _result(current)
-    totals = {"arrived": 0, "knocked": 0, "let_go": 0}
-    for r in rows:
-        for key in totals:
-            totals[key] += len((r.get("events") or {}).get(key, []))
-    last = rows[-1]
-    kinds = ant_kinds(rows)
-    return {
-        "run": current.name, "vision": config.get("vision", "grip"), "seed": config["seed"],
-        "model": config.get("model"), "cap": config.get("cap_usd"), "max_turns": config.get("max_turns"),
-        "turn": last["turn"], "t": last["t"], "state": last["state"], "spent": last["spent"],
-        "status": "running" if result is None else result["stopped_by"],
-        "out": fully_out(board, load, float(last["x"]), float(last["y"]), float(last["theta"])),
-        "holding": sum(k is not None for k in kinds), "pulling": sum(k in ("pulling", "informed") for k in kinds),
-        "totals": totals, "scene": scene(board, load, rows), "finished": finished,
-    }
+            finished.append({"run": run.name, "seed": int(_config(run)["seed"]), "stopped_by": outcome(run, now),
+                             "turns": result["turns"], "spent": result["spent_usd"], "path": result["path_dcor"]})
+    rows = logs.setdefault(current, TurnLog(current / "turns.jsonl")).refresh()
+    return {**view(current, rows, board, load, now), "finished": finished}
+
+
+def catalogue(root: Path, logs: dict[Path, TurnLog], now: float) -> list[dict[str, Any]]:
+    """
+    List every run under ``root`` that has a turn record, newest first.
+
+    Parameters
+    ----------
+    root : Path
+        The folder that holds the run folders.
+    logs : dict[Path, TurnLog]
+        Turn readers kept between calls; filled as needed.
+    now : float
+        The current time, in seconds since the epoch.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        One entry per run: its folder name, what drove it, vision, seed,
+        status, turns so far, spend so far, the load's path length when it
+        has a result, and when its record last grew.
+    """
+    found = []
+    for run in root.iterdir():
+        if not (run / "config.json").exists() or not (run / "turns.jsonl").exists():
+            continue
+        rows = logs.setdefault(run, TurnLog(run / "turns.jsonl")).refresh()
+        if not rows:
+            continue
+        config, result = _config(run), _result(run)
+        found.append({"run": run.name, "brain": brain(config), "vision": config.get("vision"),
+                      "seed": config["seed"], "status": outcome(run, now), "turns": len(rows),
+                      "spent": rows[-1]["spent"], "path": result["path_dcor"] if result else None,
+                      "updated": (run / "turns.jsonl").stat().st_mtime})
+    return sorted(found, key=lambda entry: -entry["updated"])
