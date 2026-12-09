@@ -248,9 +248,12 @@ def brain(config: dict[str, Any]) -> str:
     -------
     str
         For example ``"Haiku 5.5, thinking off"``, ``"Haiku 5.5, thinking off,
-        plus 3 dice-rolling ants"`` or ``"rule ants (no model)"``.
+        plus 3 dice-rolling ants"``, ``"rule ants (no model)"`` or
+        ``"pure-chance ants (no model)"``.
     """
     model = config.get("model")
+    if config.get("brain") == "dice":
+        return "pure-chance ants (no model)"
     if config.get("brain") == "rule" or not model:
         return "rule ants (no model)"
     name = str(model).removeprefix("claude-").replace("-", " ", 1).replace("-", ".").title()

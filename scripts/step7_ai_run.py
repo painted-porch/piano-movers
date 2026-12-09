@@ -47,7 +47,7 @@ from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
 from piano_movers.mixed import colony_agents, mixed_batch, no_pull
 from piano_movers.model_ants import MODELS, BudgetSpent, ModelAnts
-from piano_movers.rule_turns import rule_decide
+from piano_movers.rule_turns import dice_decide, rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
 from piano_movers.turns import TurnRunner
 from piano_movers.world import Action, GripSense, World
@@ -57,7 +57,8 @@ def main() -> int:
     """Run one colony and write its record."""
     parser = argparse.ArgumentParser()
     parser.add_argument("out", type=Path)
-    parser.add_argument("--brain", choices=("rule", "model"), required=True)
+    parser.add_argument("--brain", choices=("rule", "dice", "model"), required=True,
+                        help="rule: the paper's model ant; dice: pure chance (dice_decide); model: ask the model")
     parser.add_argument("--cap-usd", type=float, default=0.0)
     parser.add_argument("--size", choices=("small", "large"), default="small")
     parser.add_argument("--agents", type=int, default=30)
@@ -128,8 +129,10 @@ def main() -> int:
                       start=(board_geom.slit1 / 2, board_geom.breadth / 2, 0.0))
         rng = np.random.default_rng(args.seed)
 
+        play = dice_decide if args.brain == "dice" else rule_decide
+
         def rule(agent: str, sense: GripSense) -> Action:
-            return rule_decide(sense, params, rng, 1.0)
+            return play(sense, params, rng, 1.0)
 
         batch = None
         if args.brain == "model":

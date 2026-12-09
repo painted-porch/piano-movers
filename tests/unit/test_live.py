@@ -147,6 +147,10 @@ class TestMixedColonies:
         make_run(tmp_path, "mix-dice-load-seed1", "load", 1, [row(1, [EMPTY] * SITES)])
         assert list(lanes([tmp_path], ["haiku-", "mix-"])) == ["haiku-load", "mix-dice-load", "mix-hold-load"]
 
+    def test_brain_names_pure_chance_ants(self) -> None:
+        """A pure-chance baseline run is named as such, not as rule ants."""
+        assert brain({"brain": "dice", "model": "claude-sonnet-5-5"}) == "pure-chance ants (no model)"
+
     def test_brain_names_the_extra_ants(self) -> None:
         """A mixed colony's label says how many extra ants it has and what they do."""
         config = {"brain": "model", "model": "claude-haiku-5-5", "thinking": "disabled", "rule_ants": 3, "rule_kind": "hold"}

@@ -102,3 +102,39 @@ class RuleTurns:
         for site in list(self.world.holders):
             self.world.act(site, self.decide(site))
         return self.world.advance(self.dt)
+
+
+def dice_decide(sense: GripSense, p: Params, rng: np.random.Generator, dt: float) -> Action:
+    """
+    Return a pure-chance ant's choice for one turn: the baseline that knows nothing.
+
+    It is the model ant's rule with both of its sources of information taken
+    away. It is never told the way out, and it ignores the motion it feels, so
+    whether it pulls is a coin toss (Eq. 14 with no force felt gives 1/2), and
+    each pull points in a fresh direction drawn evenly from its reach.
+    It still lets go at the model's rate, so the load carries as many ants as
+    under the rule.
+
+    Parameters
+    ----------
+    sense : GripSense
+        What the ant senses at its grip; not used, apart from the type.
+    p : Params
+        The model's rates (k_off) and reach (phi_max).
+    rng : np.random.Generator
+        The ant's random choices.
+    dt : float
+        The turn's length in seconds.
+
+    Returns
+    -------
+    Action
+        Let go with probability 1 - exp(-k_off dt); otherwise hold or pull
+        with even odds, a pull at an angle uniform in plus or minus phi_max.
+    """
+    if rng.random() < 1 - math.exp(-p.k_off * dt):
+        return Action("let_go")
+    if rng.random() < 0.5:
+        return Action("hold")
+    reach = math.degrees(p.phi_max)
+    return Action("pull", float(rng.uniform(-reach, reach)))
