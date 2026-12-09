@@ -49,10 +49,16 @@ class ModelAnts:
         Where every call is written, one JSON line each.
     vision : str
         The vision setting, which picks the instructions (:func:`system_prompt`).
+    thinking : str
+        ``"default"`` sends no thinking setting, so the model does as shipped;
+        ``"disabled"`` asks it to answer without thinking first.
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
-                 record: Path, vision: str = "grip") -> None:
+                 record: Path, vision: str = "grip", thinking: str = "default") -> None:
+        if thinking not in ("default", "disabled"):
+            raise ValueError(f"thinking must be 'default' or 'disabled', not {thinking!r}")
+        self.thinking = thinking
         self.client, self.model, self.price, self.max_tokens = client, model, price, max_tokens
         self.cap_usd, self.record = cap_usd, record
         self.system = system_prompt(vision)
@@ -89,8 +95,11 @@ class ModelAnts:
         row: dict[str, Any] = {"turn": self.turn, "agent": agent, "model": self.model, "sense": asdict(sense),
                                "prompt": prompt}
         try:
-            reply = self.client.messages.create(model=self.model, max_tokens=self.max_tokens, system=self.system,
-                                                messages=[{"role": "user", "content": prompt}])
+            request: dict[str, Any] = {"model": self.model, "max_tokens": self.max_tokens, "system": self.system,
+                                       "messages": [{"role": "user", "content": prompt}]}
+            if self.thinking == "disabled":
+                request["thinking"] = {"type": "disabled"}
+            reply = self.client.messages.create(**request)
         except Exception as error:  # noqa: BLE001 - a failed call is a turn with no answer, charged its worst case
             with self._lock:
                 self.spent += self.worst(prompt)

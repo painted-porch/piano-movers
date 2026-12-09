@@ -46,7 +46,7 @@ from piano_movers.states import STATES, path_length, state_arrays
 from piano_movers.turns import TurnRunner
 from piano_movers.world import Action, GripSense, World
 
-MODEL, PRICE, MAX_TOKENS = "claude-sonnet-5-5", (2.0, 10.0), 1024
+MODEL, PRICE = "claude-sonnet-5-5", (2.0, 10.0)
 
 
 def main() -> int:
@@ -60,6 +60,8 @@ def main() -> int:
     parser.add_argument("--max-turns", type=int, default=1800)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
+    parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument("--thinking", choices=("default", "disabled"), default="default")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--server-python", required=True)
     args = parser.parse_args()
@@ -72,7 +74,7 @@ def main() -> int:
     code = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
     config = {"brain": args.brain, "model": MODEL if args.brain == "model" else None, "price": PRICE,
-              "max_tokens": MAX_TOKENS, "cap_usd": args.cap_usd, "condition": condition, "agents": len(agents),
+              "max_tokens": args.max_tokens, "thinking": args.thinking, "cap_usd": args.cap_usd, "condition": condition, "agents": len(agents),
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
               "checkout": str(args.checkout), "vision": args.vision,
               "instructions_sha256": hashlib.sha256(system_prompt(args.vision).encode()).hexdigest()}
@@ -122,8 +124,9 @@ def main() -> int:
 
             if not key:
                 raise SystemExit("CLAUDE_API_KEY is not set")
-            ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=60.0, max_retries=0), MODEL, PRICE,
-                             MAX_TOKENS, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision)
+            ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), MODEL, PRICE,
+                             args.max_tokens, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision,
+                             thinking=args.thinking)
             batch = ants.decide_batch
         runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch,
                             vision=args.vision)
