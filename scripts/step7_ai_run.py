@@ -42,13 +42,11 @@ from step4_puzzle import CONDITIONS
 from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
-from piano_movers.model_ants import BudgetSpent, ModelAnts
+from piano_movers.model_ants import MODELS, BudgetSpent, ModelAnts
 from piano_movers.rule_turns import rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
 from piano_movers.turns import TurnRunner
 from piano_movers.world import Action, GripSense, World
-
-MODEL, PRICE = "claude-sonnet-5-5", (2.0, 10.0)
 
 
 def main() -> int:
@@ -64,6 +62,7 @@ def main() -> int:
     parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--thinking", choices=("default", "disabled"), default="default")
+    parser.add_argument("--model", choices=sorted(MODELS), default="claude-sonnet-5-5")
     parser.add_argument("--checkout", type=Path, required=True)
     parser.add_argument("--server-python", required=True)
     args = parser.parse_args()
@@ -75,7 +74,7 @@ def main() -> int:
     agents = [f"ant-{i:03d}" for i in range(args.agents)]
     code = subprocess.run(["git", "rev-parse", "HEAD"], check=True, capture_output=True, text=True,
                           cwd=Path(__file__).resolve().parent.parent).stdout.strip()
-    config = {"brain": args.brain, "model": MODEL if args.brain == "model" else None, "price": PRICE,
+    config = {"brain": args.brain, "model": args.model if args.brain == "model" else None, "price": MODELS[args.model],
               "max_tokens": args.max_tokens, "thinking": args.thinking, "cap_usd": args.cap_usd, "condition": condition, "agents": len(agents),
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
               "checkout": str(args.checkout), "vision": args.vision,
@@ -126,7 +125,7 @@ def main() -> int:
 
             if not key:
                 raise SystemExit("CLAUDE_API_KEY is not set")
-            ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), MODEL, PRICE,
+            ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), args.model, MODELS[args.model],
                              args.max_tokens, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision,
                              thinking=args.thinking)
             batch = ants.decide_batch

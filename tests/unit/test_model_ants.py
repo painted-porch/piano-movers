@@ -92,10 +92,31 @@ class TestThinking:
             return client.create(**kwargs)
 
         client.messages = SimpleNamespace(create=create)
-        brain = ModelAnts(client, model="m", price=(2.0, 10.0), max_tokens=4096, cap_usd=1.0,
+        brain = ModelAnts(client, model="claude-sonnet-5-5", price=(2.0, 10.0), max_tokens=4096, cap_usd=1.0,
                           record=tmp_path / "c.jsonl", thinking="disabled")
         brain.decide_batch([("a", SENSE)])
         assert sent[0]["thinking"] == {"type": "between_tools"} and sent[0]["max_tokens"] == 4096
+
+    def test_thinking_off_on_haiku_is_disabled(self, tmp_path: Path) -> None:
+        """On Haiku 5.5, thinking off is sent as the plain disabled setting, which that model accepts."""
+        sent: list[dict[str, object]] = []
+        client = FakeClient("ACTION: HOLD")
+
+        def create(**kwargs: object) -> SimpleNamespace:
+            sent.append(kwargs)
+            return client.create(**kwargs)
+
+        client.messages = SimpleNamespace(create=create)
+        brain = ModelAnts(client, model="claude-haiku-5-5", price=(0.10, 0.50), max_tokens=4096, cap_usd=1.0,
+                          record=tmp_path / "c.jsonl", thinking="disabled")
+        brain.decide_batch([("a", SENSE)])
+        assert sent[0]["thinking"] == {"type": "disabled"}
+
+    def test_prices_are_known_for_both_models(self) -> None:
+        """The price table holds the per-million-token prices the runs charge against their caps."""
+        from piano_movers.model_ants import MODELS
+
+        assert MODELS == {"claude-sonnet-5-5": (2.0, 10.0), "claude-haiku-5-5": (0.10, 0.50)}
 
     def test_default_thinking_sends_no_setting(self, tmp_path: Path) -> None:
         """By default no thinking setting is sent, so the model does as shipped."""

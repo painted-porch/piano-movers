@@ -29,6 +29,35 @@ class BudgetSpent(RuntimeError):
     """The next calls could take spending past the cap; the run must stop."""
 
 
+MODELS: dict[str, tuple[float, float]] = {
+    "claude-sonnet-5-5": (2.0, 10.0),
+    "claude-haiku-5-5": (0.10, 0.50),
+}
+"""Dollars per million input and output tokens, for prompts of 100K tokens or fewer."""
+
+_THINKING_OFF: dict[str, dict[str, str]] = {"claude-sonnet-5-5": {"type": "between_tools"}}
+
+
+def thinking_off(model: str) -> dict[str, str]:
+    """
+    Return the thinking setting that makes a model answer without thinking first.
+
+    Parameters
+    ----------
+    model : str
+        The model's id.
+
+    Returns
+    -------
+    dict[str, str]
+        ``{"type": "between_tools"}`` for Sonnet 5.5, whose API refuses
+        ``{"type": "disabled"}`` and thinks only between tool calls under this
+        setting (these ants use no tools); ``{"type": "disabled"}`` for any
+        other model, which Haiku 5.5 accepts at its default effort (medium).
+    """
+    return dict(_THINKING_OFF.get(model, {"type": "disabled"}))
+
+
 class ModelAnts:
     """
     Ask holding agents through a model.
@@ -51,10 +80,8 @@ class ModelAnts:
         The vision setting, which picks the instructions (:func:`system_prompt`).
     thinking : str
         ``"default"`` sends no thinking setting, so the model does as shipped;
-        ``"disabled"`` asks it to answer without thinking first. On Sonnet 5.5
-        that is ``{"type": "between_tools"}``: the API refuses
-        ``{"type": "disabled"}`` for this model and names this setting
-        instead, which thinks only between tool calls (these ants use no tools).
+        ``"disabled"`` asks it to answer without thinking first, with the
+        setting :func:`thinking_off` names for the model.
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
@@ -101,7 +128,7 @@ class ModelAnts:
             request: dict[str, Any] = {"model": self.model, "max_tokens": self.max_tokens, "system": self.system,
                                        "messages": [{"role": "user", "content": prompt}]}
             if self.thinking == "disabled":
-                request["thinking"] = {"type": "between_tools"}
+                request["thinking"] = thinking_off(self.model)
             reply = self.client.messages.create(**request)
         except Exception as error:  # noqa: BLE001 - a failed call is a turn with no answer, charged its worst case
             with self._lock:
