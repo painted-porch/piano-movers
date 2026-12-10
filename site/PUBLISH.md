@@ -18,7 +18,10 @@ It was created private, as `painted-porch/piano-movers`, like the other experime
 1. Rebuild: `.venv/bin/python site/build.py --publish`.
    Publish mode leaves out any run still going, swaps the draft notice and `noindex` for the canonical, og and twitter tags, and adds the GoatCounter and `buttons.js` scripts.
 2. Check the story and record pages by eye at 1400 and 390 pixels wide.
-3. Copy `site/piano-movers/` into `~/dev/marcus-worktrees/gh-pages/piano-movers/` with `rsync -a --delete --exclude SOURCE`, then update the commit in `piano-movers/SOURCE`.
+3. Copy `site/piano-movers/` into `~/dev/marcus-site/piano-movers/` with `rsync -a --delete --exclude SOURCE`, then update the commit in `piano-movers/SOURCE`.
+   `~/dev/marcus-site` is a checkout of `painted-porch/marcus-site`, branch `gh-pages`, which replaced the kernel repository's `gh-pages` as the site's home on 10 December 2026 (painted-porch/marcus#947).
+   Before pushing, check which repository serves the domain with `gh api repos/painted-porch/marcus-site/pages --jq .cname`.
+   If it is not `marcus-ai.dev` yet, the domain switch in #947 has not happened, and a push to `marcus-site` alone does not reach marcus-ai.dev; ask in #947 how to publish before going further.
 4. Commit there with `PRE_COMMIT_ALLOW_NO_CONFIG=1` and the house message `Piano Movers: <one sentence>`, and push without force.
 5. Check that the Pages build reached the new commit and that every page returns 200.
 
