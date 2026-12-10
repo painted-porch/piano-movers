@@ -7,11 +7,9 @@ No run is pending; every number on the pages is final unless new runs are added.
 ## The code on GitHub
 
 Larry approved a repository on 10 December 2026 ("Yes piano-movers code gets its own github repository").
-It was created private, as `painted-porch/piano-movers`, like the other experiment repositories in the organization.
-
-## Still waiting on Larry
-
-- Whether `painted-porch/piano-movers` is made public. Once it is, the record page and the share card's "Open source · MIT" can link to it; until then they do not, since readers could not open a private repository.
+It was created private, as `painted-porch/piano-movers`, and made public the same day on Larry's go ("make the piano-movers repo public").
+The story page's closing links and the record page's "Method and limits" section link to it.
+The share card is a picture, so its "Open source · MIT" carries no link.
 
 ## How to republish
 
@@ -19,9 +17,7 @@ It was created private, as `painted-porch/piano-movers`, like the other experime
    Publish mode leaves out any run still going, swaps the draft notice and `noindex` for the canonical, og and twitter tags, and adds the GoatCounter and `buttons.js` scripts.
 2. Check the story and record pages by eye at 1400 and 390 pixels wide.
 3. Copy `site/piano-movers/` into `~/dev/marcus-site/piano-movers/` with `rsync -a --delete --exclude SOURCE`, then update the commit in `piano-movers/SOURCE`.
-   `~/dev/marcus-site` is a checkout of `painted-porch/marcus-site`, branch `gh-pages`, which replaced the kernel repository's `gh-pages` as the site's home on 10 December 2026 (painted-porch/marcus#947).
-   Before pushing, check which repository serves the domain with `gh api repos/painted-porch/marcus-site/pages --jq .cname`.
-   If it is not `marcus-ai.dev` yet, the domain switch in #947 has not happened, and a push to `marcus-site` alone does not reach marcus-ai.dev; ask in #947 how to publish before going further.
+   `~/dev/marcus-site` is a checkout of `painted-porch/marcus-site`, branch `gh-pages`, which serves marcus-ai.dev since 10 December 2026 (painted-porch/marcus#947); the kernel repository's `gh-pages` no longer serves the domain.
 4. Commit there with `PRE_COMMIT_ALLOW_NO_CONFIG=1` and the house message `Piano Movers: <one sentence>`, and push without force.
 5. Check that the Pages build reached the new commit and that every page returns 200.
 

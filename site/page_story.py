@@ -325,6 +325,7 @@ __REALS__
 {large_line}  <div class="cta">
     <div class="links">
       <a class="plink go" href="record.html">The record: every run and its cost →</a>
+      <a class="plink" href="https://github.com/painted-porch/piano-movers" target="_blank" rel="noopener">The code ↗</a>
       <a class="plink" href="../the-first-pellet/">The First Pellet →</a>
       <a class="plink" href="../termites-dont-hold-meetings/">Termites Don't Hold Meetings →</a>
       <a class="plink" href="https://github.com/painted-porch/marcus" target="_blank" rel="noopener">Marcus on GitHub ↗</a>

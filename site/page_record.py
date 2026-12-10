@@ -244,8 +244,10 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
 
   <h2>Method and limits</h2>
   <p>The agents reach Marcus only through its public tools: take a card, report what was done, give an opinion on a subject, read the history of a subject. Nothing was changed inside Marcus for this work. Every run started its own copy of Marcus at <code>painted-porch/marcus @ 9bc18ec19f08a8a34c3e850f6bbc14fa5106193b</code> with no local changes. The puzzle's physics follows the model in the paper's supplement, and its rooms and load use the sizes the authors give for their simulations. Where the counts on this page come from five runs, they can show only large differences, and the chances quoted are not corrected for making several comparisons.</p>
+  <p>The code for the puzzle, the agents, every run and these pages is open source under the MIT licence, at <a href="https://github.com/painted-porch/piano-movers" target="_blank" rel="noopener">painted-porch/piano-movers</a>.</p>
   <div class="links">
     <a class="plink go" href="index.html">← The story</a>
+    <a class="plink" href="https://github.com/painted-porch/piano-movers" target="_blank" rel="noopener">The code ↗</a>
     <a class="plink" href="https://github.com/painted-porch/marcus" target="_blank" rel="noopener">Marcus on GitHub ↗</a>
   </div>
 </main>
