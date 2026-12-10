@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "site"))
 
-from facts import actions, fisher_greater, read_run, solved_by
+from facts import actions, call_times, fisher_greater, read_run, solved_by
 
 pytestmark = pytest.mark.unit
 
@@ -106,3 +106,15 @@ class TestFisher:
     def test_five_of_five_against_none_of_five(self) -> None:
         """5 of 5 against 0 of 5 arises by chance once in 252 (p = 0.004)."""
         assert fisher_greater(5, 5, 0, 5) == pytest.approx(1 / 252)
+
+
+class TestCallTimes:
+    """Test suite for the median time of one kind of call, early and late in a run."""
+
+    def test_first_and_last_quarter_medians_of_the_named_tool(self, tmp_path: Path) -> None:
+        """The medians come from the first and last quarter of that tool's calls, in order; other tools are ignored."""
+        calls = [{"tool": "query_project_history", "ms": ms, "ok": True} for ms in (1, 2, 3, 4, 5, 6, 7, 8)]
+        calls.insert(3, {"tool": "give_opinion", "ms": 999, "ok": True})
+        run = _run(tmp_path / "r", CONFIG, ["a"])
+        (run / "calls.jsonl").write_text("\n".join(json.dumps(c) for c in calls))
+        assert call_times(run, "query_project_history") == {"first": 1.5, "last": 7.5, "calls": 8, "failed": 0}

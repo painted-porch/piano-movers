@@ -126,6 +126,33 @@ def actions(folder: Path, state: str | None = None) -> dict[str, int]:
     return {**counts, "answers": sum(counts.values())}
 
 
+def call_times(folder: Path, tool: str) -> dict[str, Any]:
+    """
+    Return the median time of one kind of MCP call early and late in a run.
+
+    Parameters
+    ----------
+    folder : Path
+        A run folder holding ``calls.jsonl``, one line per call with its
+        ``tool``, its time ``ms`` and whether it succeeded (``ok``).
+    tool : str
+        The tool whose calls are timed.
+
+    Returns
+    -------
+    dict[str, Any]
+        ``first`` and ``last``: the median time in milliseconds over the first
+        and the last quarter of that tool's calls, in the order they were
+        made; ``calls``: how many there were; ``failed``: how many did not
+        succeed.
+    """
+    rows = [c for c in _jsonl(folder / "calls.jsonl") if c["tool"] == tool]
+    quarter = max(1, len(rows) // 4)
+    ms = [float(c["ms"]) for c in rows]
+    return {"first": statistics.median(ms[:quarter]), "last": statistics.median(ms[-quarter:]),
+            "calls": len(rows), "failed": sum(1 for c in rows if not c.get("ok", False))}
+
+
 def fisher_greater(a: int, n_a: int, b: int, n_b: int) -> float:
     """
     One-sided Fisher exact test that group A solves more often than group B.
@@ -212,7 +239,8 @@ def _large() -> dict[str, Any] | None:
     marks = [t for t in (10, 40, 80, 120, 160, 200) if t <= len(rows)]
     return {"run": run, "curve": [{"turn": t, "holders": rows[t - 1]["holders"],
                                    "seconds": rows[t - 1]["wall_seconds"]} for t in marks],
-            "hours": sum(r["wall_seconds"] for r in rows) / 3600, "agents": run["config"]["agents"]}
+            "hours": sum(r["wall_seconds"] for r in rows) / 3600, "agents": run["config"]["agents"],
+            "reads": call_times(folder, "query_project_history") if (folder / "calls.jsonl").exists() else None}
 
 
 def gather(publish: bool = False) -> dict[str, Any]:

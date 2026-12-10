@@ -154,11 +154,16 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
     large_body = ""
     if large:
         curve = [[str(p["turn"]), str(p["holders"]), f"{p['seconds']:.1f} s"] for p in large["curve"]]
+        reads = large["reads"]
+        read_line = (f" One agent reading the board took {reads['first'] / 1000:.2f} s in the first quarter of the run"
+                     f" and {reads['last'] / 1000:.2f} s in the last, while the same 100 agents were reading,"
+                     " so the time grew with the marks on the board, not with the agents."
+                     if reads and large["run"]["outcome"] != "running" else "")
         large_body = _section(
             "A large colony", f"{large['agents']} rule agents · 1 run · no model, no cost",
             f"<p>To see whether a colony the size of the paper's large ant groups could run on the board at all, {large['agents']} rule agents carried the paper's large load, which has 120 places to hold. {'The run was stopped at turn 200 by decision' if large['run']['outcome'] != 'running' else 'The run is set to stop at turn 200'}, since the answer was clear long before 900 turns. The time to play one turn grew far faster than the number of agents holding the load.</p>"
             + _table(["Turn", "Agents holding", "Time for the turn"], curve)
-            + f'<p class="foot">{large["run"]["turns"]} turns took {large["hours"]:.1f} hours. Marcus at the version used reads back every mark ever written each time an agent asks, which is <a href="https://github.com/painted-porch/marcus/issues/1028" target="_blank" rel="noopener">issue #1028</a>.</p>')
+            + f'<p class="foot">{large["run"]["turns"]} turns took {large["hours"]:.1f} hours. Marcus at the version used reads back every mark ever written each time an agent asks, which is <a href="https://github.com/painted-porch/marcus/issues/1028" target="_blank" rel="noopener">issue #1028</a>.{read_line}</p>')
 
     sections = [
         _section("The two colonies with no AI", f"{f['rule']['n'] + f['chance']['n']} runs · 9 Dec 2026 · no model, no cost",
