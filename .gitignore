@@ -5,3 +5,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 site/piano-movers/
+site/share-card.html
+site/.chrome-profile/

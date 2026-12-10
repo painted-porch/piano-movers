@@ -18,6 +18,7 @@ Nothing here publishes anything. The folder is meant to be copied to the
 
 from __future__ import annotations
 
+import html
 import json
 import shutil
 import sys
@@ -41,24 +42,24 @@ FONTS = ("https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6
 #: The runs shown, by replay file stem. Where a set of runs exists, the middle one by turns is shown, not the best.
 REPLAYS: dict[str, dict[str, str]] = {
     "rule": {
-        "record": "step7/rule-check",
-        "aria": "A replay of a real run. Thirty ants that follow the ants' own rule, a dice roll and no model,"
+        "record": "step9/base-rule-seed3",
+        "aria": "A replay of a real run. Thirty agents that follow the real ants' habits, a few lines of code and no AI,"
                 " carry a T-shaped load out of the maze.",
     },
     "grip": {
         "record": "step7/haiku-grip-seed5",
-        "aria": "A replay of a real run. Thirty AI ants asking Claude Haiku 5.5, each feeling only its own grip,"
-                " carry the load into a dead end several times, back it out, and carry it through both openings.",
+        "aria": "A replay of a real run. Thirty AI agents asking Claude Haiku 5.5, each feeling only its own grip,"
+                " carry the load into the dead end several times, back it out, and carry it through both openings.",
     },
     "load-stuck": {
         "record": "step7/haiku-load-seed1",
-        "aria": "A replay of a real run. Thirty AI ants asking Claude Haiku 5.5, each able to see the whole load,"
+        "aria": "A replay of a real run. Thirty AI agents asking Claude Haiku 5.5, each able to see the whole load,"
                 " push it into the dead end and mostly hold still there until the run's money runs out.",
     },
-    "dice-load": {
-        "record": "step8/mix-dice-load-seed1",
-        "aria": "A replay of a real run. Twenty-seven AI ants with whole-load vision and three ants that roll dice"
-                " carry the load out of the dead end and through both openings.",
+    "think-load": {
+        "record": "step10/think-load-seed1",
+        "aria": "A replay of a real run. Thirty AI agents asking Claude Haiku 5.5 with thinking at high effort, each"
+                " able to see the whole load, get it stuck in the second room for a long time, then carry it out.",
     },
 }
 
@@ -136,26 +137,14 @@ STORY = """<!doctype html>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <title>Piano Movers</title>
-<meta name="description" content="DRAFT, not for publication. AI ants carry a T-shaped load through a maze, coordinating only through a shared board.">
+<meta name="description" content="Thirty AI agents carry a T-shaped load through a maze, coordinating only through a shared board. Then they are shown the whole load.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="__FONTS__">
 <link rel="stylesheet" href="otr.css">
 <style>
 __PAGE_CSS__
-  .draft{font-family:var(--mono);font-size:14px;line-height:1.45;color:var(--red);border:1.5px dashed var(--red);padding:10px 12px;margin:0 0 18px;background:var(--panel);}
-  .pending{font-family:var(--mono);font-size:14px;line-height:1.45;color:var(--amber);border:1px dashed var(--amber);padding:9px 12px;margin:12px 0 16px;background:var(--panel);}
-  .reals{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 6px;align-items:start;}
-  .reals .col{display:flex;flex-direction:column;gap:14px;}
-  .reals h3{font-family:var(--mono);font-size:13px;font-weight:400;letter-spacing:.18em;text-transform:uppercase;color:var(--red);margin:0;}
-  .reals figure{margin:0;}
-  @media (max-width:560px){ .reals{grid-template-columns:1fr;} }
-  .reals .yt{position:relative;aspect-ratio:16/9;background:var(--inner);border:1px solid var(--line);}
-  .reals .yt iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
-  .reals figcaption{margin-top:6px;}
-  .credit{font-family:var(--mono);font-size:12.5px;color:var(--mute);line-height:1.45;margin-top:10px;}
-  .key{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--mono);font-size:13px;color:var(--mute);margin-top:6px;}
-  .key i{display:inline-block;width:11px;height:11px;border-radius:2px;margin-right:5px;vertical-align:-1px;}
+__EXTRA_CSS__
 </style>
 </head>
 <body>
@@ -170,121 +159,7 @@ __PAGE_CSS__
 <nav class="dots" id="dots" aria-label="Sections"></nav>
 <div id="scroller">
 
-<section class="panel" id="p0"><div class="inner">
-  <div class="mh-block">
-    <div class="mh"><span class="mh-brand">Piano Movers</span><span class="mh-file">File № 6 · Dec 2026</span></div>
-    <div class="rule-strong" style="margin-top:9px"></div><div class="rule-hair"></div>
-  </div>
-  <p class="draft">DRAFT. Not for publication. Boxes marked "to write" or "waiting" are not finished; "waiting" depends on runs still going. Built __BUILT__ from piano-movers __COMMIT__.</p>
-  <span class="eyebrow">An experiment, with every run on the record</span>
-  <h1>Ants carry furniture through a maze without a word. <span class="grad">Can AI agents?</span></h1>
-  <p class="standfirst">Marcus is open-source software for running AI agents as a team. The agents never message each other. They share one board, take their work from it, and write down what they did. <span class="pending" style="display:inline;padding:1px 4px;">To write: what this page tests, in one or two sentences.</span></p>
-  <p class="byline">By Lawrence Gray, PhD, Gray Labs, who built Marcus. The puzzle, and the films of real ants and people on this page, come from Dreyer and colleagues' 2025 study in <i>PNAS</i>. Its authors took no part in this work, and nothing here implies their endorsement. Every run on this page left a record, and <a href="record.html">the record page</a> lists each one with what it cost.</p>
-  <div class="problem">
-    <span class="ledg-tag">Thirty AI agents · one T-shaped load · a maze with two narrow openings</span>
-    <div class="ledg-sub pending">To write: the picture a stranger can follow (the load, the two openings, the dead end, an agent that can only feel its own grip).</div>
-    <div class="ledg-stat"><span class="ledg-num green">?</span><span class="ledg-cap">Waiting: the headline number, once the dice-ant and hold-only runs are in.</span></div>
-  </div>
-</div></section>
-
-<section class="panel" id="p1"><div class="inner">
-  <span class="eyebrow">The real experiment</span>
-  <h2>Ants and people, carrying the same T through the same slits</h2>
-  <p class="pending">To write: what Dreyer and colleagues built, and what they found. Ant groups did better the larger they were; people did worse in groups when they could not talk, falling back on the most obvious moves.</p>
-  <div class="reals">
-__REALS__
-  </div>
-  <p class="credit">Videos: Ofer Feinerman's lab, Weizmann Institute of Science, shown from the lab's own YouTube channel. From T. Dreyer, A. Haluts, A. Korman, N. Gov, E. Fonio and O. Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", <i>PNAS</i> 122(1), e2414274121 (2025), <a href="https://doi.org/10.1073/pnas.2414274121" target="_blank" rel="noopener">doi.org/10.1073/pnas.2414274121 ↗</a>. They are the authors' work, not ours.</p>
-</div></section>
-
-<section class="panel" id="p2"><div class="inner">
-  <span class="eyebrow">The setup</span>
-  <h2>The same puzzle, on a Marcus board</h2>
-  <p class="pending">To write: the simulation rebuilt from the paper's own model of the ants; the board as the only channel (each place on the load is a card an agent takes; each second the agent reads what its grip feels off the board and posts what it does); one turn a second.</p>
-</div></section>
-
-<section class="panel" id="p3"><div class="inner">
-  <div>
-    <div class="record-cap"><div class="rc-title">Exhibit A:<span class="rc-sub"> the ants' own rule</span></div>
-      <div class="rc-meta">30 agents · no model, no cost · single run</div></div>
-    <div class="record-rule" style="margin-top:9px"></div><div class="record-rule d"></div>
-  </div>
-  <p class="pending">To write: the first thirty agents are not AI. Each plays the paper's rule for one ant: a newcomer pulls toward the next opening for about eleven seconds, then rolls dice to pull, hold or let go.</p>
-  <figure>
-    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/rule.html" title="Replay: thirty agents following the ants' own rule" loading="lazy" scrolling="no"></iframe><div class="fallback">Thirty agents following the ants' own rule carry the load out of the maze.</div></div>
-    <figcaption>__CAP_rule__</figcaption>
-    __KEY__
-  </figure>
-</div></section>
-
-<section class="panel" id="p4"><div class="inner">
-  <div>
-    <div class="record-cap"><div class="rc-title">Exhibit B:<span class="rc-sub"> AI ants that feel only their own grip</span></div>
-      <div class="rc-meta">Claude Haiku 5.5 · 5 runs · $1.59</div></div>
-    <div class="record-rule" style="margin-top:9px"></div><div class="record-rule d"></div>
-  </div>
-  <p class="pending">To write: 5 of 5 runs got the load out, in 250 to 614 turns.</p>
-  <figure>
-    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/grip.html" title="Replay: AI ants that feel only their grip" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants that feel only their grip carry the load out.</div></div>
-    <figcaption>__CAP_grip__</figcaption>
-  </figure>
-</div></section>
-
-<section class="panel" id="p5"><div class="inner">
-  <div>
-    <div class="record-cap"><div class="rc-title">Exhibit C:<span class="rc-sub"> let them see the whole load</span></div>
-      <div class="rc-meta">Claude Haiku 5.5 · waiting on the last runs</div></div>
-    <div class="record-rule" style="margin-top:9px"></div><div class="record-rule d"></div>
-  </div>
-  <figure>
-    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/load-stuck.html" title="Replay: AI ants that see the whole load" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants that see the whole load jam it in the dead end.</div></div>
-    <figcaption>__CAP_load-stuck__</figcaption>
-  </figure>
-  <p class="pending">To write: once jammed, about four in five of their choices are "hold, don't pull", and their reasons say they are waiting for someone else to move it ("I'll hold for now and watch for any movement or tug").</p>
-</div></section>
-
-<section class="panel" id="p6"><div class="inner">
-  <div>
-    <div class="record-cap"><div class="rc-title">Exhibit D:<span class="rc-sub"> the dead end, asked again</span></div>
-      <div class="rc-meta">Haiku 5.5, Sonnet 5.5, Opus 5.5, Fable 5.2 · 60 moments · $14.85</div></div>
-    <div class="record-rule" style="margin-top:9px"></div><div class="record-rule d"></div>
-  </div>
-  <p class="pending">To write, with a chart: the same jammed moments sent to stronger models, and each answer tested in the simulator. Opus 5.5 and Fable 5.2 push the load deeper; "pull toward the nest" is the wrong move from the dead end. The people in the real experiment did something similar when they could not talk.</p>
-</div></section>
-
-<section class="panel" id="p7"><div class="inner">
-  <div>
-    <div class="record-cap"><div class="rc-title">Exhibit E:<span class="rc-sub"> three ants that roll dice</span></div>
-      <div class="rc-meta">Claude Haiku 5.5 and three rule agents · waiting on the runs</div></div>
-    <div class="record-rule" style="margin-top:9px"></div><div class="record-rule d"></div>
-  </div>
-  <figure>
-    <div class="anim" data-anim style="aspect-ratio:__ASPECT__"><iframe src="replay/dice-load.html" title="Replay: AI ants with three dice-rolling ants" loading="lazy" scrolling="no"></iframe><div class="fallback">AI ants with three dice-rolling ants carry the load out.</div></div>
-    <figcaption>__CAP_dice-load__</figcaption>
-  </figure>
-  <p class="pending">Waiting: two more runs of each kind, and the check runs where the three extra ants only hold on. The dice-rolling ants were rarely on the load when it left the dead end, so this section may change entirely.</p>
-</div></section>
-
-<section class="panel" id="p8"><div class="inner">
-  <span class="eyebrow">What this says about Marcus</span>
-  <h2>To write</h2>
-  <p class="pending">To write once the results are in.</p>
-</div></section>
-
-<section class="panel" id="p9"><div class="inner">
-  <span class="eyebrow">What this does not show</span>
-  <h2>The limits, plainly</h2>
-  <p class="pending">To write.</p>
-  <div class="cta">
-    <div class="links">
-      <a class="plink go" href="record.html">The record: every run and its cost →</a>
-      <a class="plink" href="../the-first-pellet/">The First Pellet →</a>
-      <a class="plink" href="../termites-dont-hold-meetings/">Termites Don't Hold Meetings →</a>
-      <a class="plink" href="https://github.com/painted-porch/marcus" target="_blank" rel="noopener">Marcus on GitHub ↗</a>
-    </div>
-    <p class="foot" style="margin-top:14px">The replays are drawn from each run's own record of every turn and are not animations of a rule. The models are Anthropic's Claude Haiku 5.5, Claude Sonnet 5.5, Claude Opus 5.5 and Claude Fable 5.2, called through the public API as shipped. Anthropic took no part in this work, and nothing here implies its endorsement. <span class="pending" style="display:inline;padding:1px 4px;">Waiting: the page's total model cost.</span> Contact: <a href="mailto:info@graylabs.ai">info@graylabs.ai</a>.</p>
-  </div>
-</div></section>
+__PANELS__
 
 </div>
 <script>
@@ -293,6 +168,9 @@ __DOTS_JS__
 </body>
 </html>
 """
+
+#: Shown at the top of both pages until Larry says to publish.
+DRAFT = ('<p class="draft">DRAFT. Not for publication. Built __BUILT__ from piano-movers __COMMIT__.__PENDING__</p>')
 
 DOTS_JS = r"""(function(){
   "use strict";
@@ -353,7 +231,7 @@ def reals() -> str:
 
 KEY = ('<div class="key"><span><i style="background:#c27c1a"></i>just arrived, knows the way</span>'
        '<span><i style="background:#9c2b25"></i>pulling</span><span><i style="background:#8f887a"></i>holding on</span>'
-       '<span><i style="background:#3f5225"></i>ant that is not AI</span>'
+       ''
        '<span><i style="background:rgba(138,90,22,.5)"></i>path of the load</span></div>')
 
 
@@ -370,15 +248,16 @@ def ending(result: dict[str, Any]) -> str:
 def caption(config: dict[str, Any], result: dict[str, Any]) -> str:
     """Write a figure caption from a run's settings and result."""
     if config.get("brain") == "rule":
-        who = f"{config['agents']} ants following the ants' own rule (no AI)"
+        who = f"{config['agents']} agents following the real ants' habits (no AI)"
     else:
         model = str(config["model"]).removeprefix("claude-").replace("-", " ", 1).replace("-", ".").title()
         sees = {"grip": "each feeling only its own grip", "load": "each seeing the whole load",
-                "board": "each seeing the whole maze"}[str(config.get("vision", "grip"))]
+                "board": "each seeing the whole room"}[str(config.get("vision", "grip"))]
+        thinking = "thinking at high effort" if config.get("thinking") == "high" else "thinking off"
         extra = int(config.get("rule_ants") or 0)
-        who = f"{config['agents'] - extra} AI ants asking Claude {model}, {sees}"
+        who = f"{config['agents'] - extra} AI agents asking Claude {model} with {thinking}, {sees}"
         if extra:
-            who += f", and {extra} ants that roll dice"
+            who += f", and {extra} rule agents"
     spent = f", ${result['spent_usd']:.2f} of model calls" if result.get("spent_usd") else ""
     return (f"A replay of a real run, not an animation of a rule: {who}. Seed {config['seed']}. It ended "
             f"{ending(result).replace('out,', 'out of the maze,')}{spent}.")
@@ -419,10 +298,23 @@ def check_nothing_local(folder: Path) -> None:
                     raise SystemExit(f"{path} names a local folder ({mark})")
 
 
+def pending(f: dict[str, Any]) -> str:
+    """Name the runs still going whose results the page shows as unfinished."""
+    open_runs = [r["name"] for r in f["think"].values() if r["outcome"] == "running"]
+    if f["large"] and f["large"]["run"]["outcome"] == "running":
+        open_runs.append(f["large"]["run"]["name"])
+    return f" Still running: {', '.join(open_runs)}." if open_runs else ""
+
+
 def main() -> int:
     """Write the draft pages."""
     import datetime
     import subprocess
+
+    import facts as facts_module
+    import page_record
+    import page_story
+    import share_card
 
     board, load, _, _ = CONDITIONS["small, with skirt"]
     if OUT.exists():
@@ -434,8 +326,8 @@ def main() -> int:
     # width that is this shape, so the maze fills the well's width with no bands at the sides.
     pad = 0.03 * end
     aspect = f"640/{round(640 * (breadth + 2 * pad) / (end + 2 * pad) + 30)}"
-    story = (STORY.replace("__FONTS__", FONTS).replace("__KEY__", KEY).replace("__ASPECT__", aspect)
-             .replace("__PAGE_CSS__", (HERE / "page.css").read_text()).replace("__DOTS_JS__", DOTS_JS).replace("__REALS__", reals()))
+    f = facts_module.gather()
+    replays: dict[str, dict[str, str]] = {}
     for stem, shown in REPLAYS.items():
         run = RUNS / shown["record"]
         config = json.loads((run / "config.json").read_text())
@@ -446,14 +338,26 @@ def main() -> int:
                 .replace("__META__", json.dumps({"ending": ending(result), "kernel": kernel(config)}))
                 .replace("__DATA__", json.dumps(data, separators=(",", ":"))))
         (OUT / "replay" / f"{stem}.html").write_text(page)
-        story = story.replace(f"__CAP_{stem}__", caption(config, result))
+        replays[stem] = {"caption": caption(config, result), "aspect": aspect}
+    sys.path.insert(0, str(ROOT))
+    from piano_movers.ant_brain import system_prompt
+
+    prompt = "".join(f"<p>{html.escape(par).replace(chr(10), '<br>')}</p>" for par in system_prompt("grip").split("\n\n"))
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], check=True, capture_output=True, text=True,
                             cwd=ROOT).stdout.strip()
     built = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    (OUT / "index.html").write_text(story.replace("__COMMIT__", commit).replace("__BUILT__", built))
+    draft = DRAFT.replace("__BUILT__", built).replace("__COMMIT__", commit).replace("__PENDING__", pending(f))
+    panels = (page_story.panels(f, replays).replace("__KEY__", KEY).replace("__REALS__", reals())
+              .replace("__PROMPT__", prompt).replace("__DRAFT__", draft))
+    story = (STORY.replace("__FONTS__", FONTS).replace("__PAGE_CSS__", (HERE / "page.css").read_text())
+             .replace("__EXTRA_CSS__", page_story.EXTRA_CSS).replace("__DOTS_JS__", DOTS_JS).replace("__PANELS__", panels))
+    (OUT / "index.html").write_text(story)
+    (OUT / "record.html").write_text(page_record.render(f, FONTS, draft))
+    share_card.write(f, FONTS, HERE, OUT)
     check_nothing_local(OUT)
-    for path in sorted(OUT.rglob("*.html")):
-        print(f"{path.relative_to(HERE)}  {path.stat().st_size // 1024} KB")
+    for path in sorted(OUT.rglob("*")):
+        if path.is_file():
+            print(f"{path.relative_to(HERE)}  {path.stat().st_size // 1024} KB")
     return 0
 
 
