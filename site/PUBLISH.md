@@ -4,7 +4,7 @@ Nothing here is published until Larry says so.
 
 ## Waiting on Larry
 
-- The headline. The draft uses "Thirty AI agents carried a load through a maze without a word. Then I let them see the whole thing, and they froze." (`HEADLINE` in `page_story.py`, also on the share card and the front-page card).
+- The headline. The draft uses "Ants carry furniture through a maze without a word. So did thirty AI agents." (Larry 2026-12-09: the story is the agents mimicking ants on a semi-complex task) (`HEADLINE` in `page_story.py`, also on the share card and the front-page card).
 - Whether the piano-movers code goes on GitHub, which would let the record page link to it; creating a repository needs his go.
 - The go to publish.
 

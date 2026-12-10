@@ -56,7 +56,7 @@ def render(f: dict[str, Any], fonts: str, css_href: str = "otr.css") -> str:
     str
         One HTML document.
     """
-    grip, load = f["grip"], f["load"]
+    grip, rule, chance = f["grip"], f["rule"], f["chance"]
     return f"""<!doctype html>
 <html lang="en">
 <meta charset="utf-8">
@@ -69,13 +69,13 @@ def render(f: dict[str, Any], fonts: str, css_href: str = "otr.css") -> str:
   <div class="mh"><span class="brand">Piano Movers</span><span class="tag">A Marcus experiment</span></div>
   <div class="rule-strong"></div><div class="rule-hair"></div>
   <h1>{HEADLINE[0]}<br><i>{HEADLINE[1]}</i></h1>
-  <p class="lede">Thirty copies of an AI model, one T-shaped load, two narrow openings, and no way to talk to each other.</p>
+  <p class="lede">Thirty copies of an AI model, one T-shaped load, two narrow openings, no leader and no way to talk.</p>
   <div class="ledger">
-    <div class="col"><div class="k">Each feels only its own grip</div><div class="n green">{grip['solved']} of {grip['n']}</div>
-      <div class="cap">runs got the load out of the maze</div></div>
+    <div class="col"><div class="k">AI agents</div><div class="n green">{grip['solved']} of {grip['n']}</div>
+      <div class="cap">runs got the load out, feeling only their grip</div></div>
     <div class="div"></div>
-    <div class="col"><div class="k">Each sees the whole load</div><div class="n red">{load['solved']} of {load['n']}</div>
-      <div class="cap">runs got it out. The agents held still and waited.</div></div>
+    <div class="col"><div class="k">The real ants' habits</div><div class="n">{rule['solved']} of {rule['n']}</div>
+      <div class="cap">runs got it out. Agents pulling at random: {chance['solved']} of {chance['n']}.</div></div>
   </div>
   <div class="foot"><span>marcus-ai.dev/piano-movers</span><span>Open source · MIT</span></div>
 </div>

@@ -15,8 +15,8 @@ WORDS = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "si
          9: "nine", 10: "ten", 12: "twelve", 15: "fifteen", 30: "thirty"}
 
 #: The page's headline: a provocative question or claim, then the answer in italics (house style).
-HEADLINE = ("Thirty AI agents carried a load through a maze without a word.",
-            "Then I let them see the whole thing, and they froze.")
+HEADLINE = ("Ants carry furniture through a maze without a word.",
+            "So did thirty AI agents.")
 
 #: What a stuck agent said, word for word (step7/haiku-load-seed1, turn 234, ant-017, state b, action hold).
 QUOTE = ("The load is nearly stationary and everyone is holding without pulling, so the group is stalled. "
