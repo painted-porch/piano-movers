@@ -180,7 +180,7 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
   <div class="problem">
     <span class="ledg-tag">Thirty AI agents · one T-shaped load · two narrow openings</span>
     <div class="ledg-sub"><b>Picture thirty movers and one awkward piece of furniture.</b> The load is shaped like a T, and it has to pass through two narrow openings, one in each of two walls. Each mover is an AI agent, which is one copy of an AI model making its own choices. An agent holds the load at one place, and once a second it chooses to pull, hold on or let go. Nobody can talk. In the first version an agent knows only what its own grip feels, the way an ant does.</div>
-    <div class="ledg-stat"><span class="ledg-num green">{grip['solved']} of {grip['n']}</span><span class="ledg-cap">runs got the load out when each agent felt only its own grip. That is as well as agents following the real ants' habits ({rule['solved']} of {rule['n']}), and far better than agents that pulled at random ({chance_['solved']} of {chance_['n']}).</span></div>
+    <div class="ledg-stat"><span class="ledg-num green">{grip['solved']} of {grip['n']}</span><span class="ledg-cap">runs got the load out when each agent felt only its own grip. That is at least as well as agents following the real ants' habits ({rule['solved']} of {rule['n']}), and far better than agents that pulled at random ({chance_['solved']} of {chance_['n']}).</span></div>
     <div class="ledg-sub">Then I let each agent see the whole load as well: where it was, how it moved, and where every other agent was pulling. The same colony got the load out {load['solved']} times in {load['n']}. It pushed the load into a dead end, and there most agents held still, each waiting for somebody else to move it.</div>
   </div>
 </div></section>""")
@@ -229,7 +229,7 @@ __REALS__
   <p>Then I replaced each few lines of code with an AI model. Every second, each holding agent asks Claude Haiku 5.5, with its thinking turned off, what to do, given the instructions above and what its grip feels. It is not given the ants' habits.</p>
   {anim("grip", "Replay: AI agents that feel only their grip", "Thirty AI agents that feel only their grip carry the load out.")}
   {tally([("The ants' habits", rule["runs"], "no AI"), ("Pure chance", chance_["runs"], "no AI"), ("AI, feeling its grip", grip["runs"], "Claude Haiku 5.5")])}
-  <p><b>The AI agents did as well as the ants' habits.</b> They got the load out in all {in_words(grip['n'])} runs, at about the same speed: the middle AI run took {grip['median_turns']:g} turns, and the middle rule run about {int(rule['median_turns'])}. Against pure chance, luck would give a gap this big {chance(t['grip_vs_chance'])}. Nobody gave them the ants' habits, and the board told them only what an ant could feel.</p>
+  <p><b>The AI agents did at least as well as the ants' habits.</b> They got the load out in all {in_words(grip['n'])} runs, at about the same speed: the middle AI run took {grip['median_turns']:g} turns, and the middle rule run about {int(rule['median_turns'])}. Against pure chance, luck would give a gap this big {chance(t['grip_vs_chance'])}. Nobody gave them the ants' habits, and the board told them only what an ant could feel.</p>
 </div></section>""")
 
     out.append(f"""<section class="panel" id="p5"><div class="inner">
@@ -298,7 +298,7 @@ __REALS__
   <h2>The board coordinated them, and what they saw decided the rest</h2>
   <div class="rules">
     <div class="rule"><span class="n">1</span><span><b>A shared board was enough to coordinate thirty AI agents on a physical task.</b>
-      <small>They never exchanged a message. Feeling only their grip through the board, they got the load out in every run, as well as agents following the real ants' habits.</small></span></div>
+      <small>They never exchanged a message. Feeling only their grip through the board, they got the load out in every run, at least as well as agents following the real ants' habits.</small></span></div>
     <div class="rule"><span class="n">2</span><span><b>What each agent can see decides what the team does.</b>
       <small>Same model, same board, same puzzle. Feeling its grip, the colony got out {grip['solved']} times in {grip['n']}. Seeing the whole load, {load['solved']} times in {load['n']}. More information is not better by default. It depends on the work.</small></span></div>
     <div class="rule"><span class="n">3</span><span><b>A team can stall while every member acts sensibly.</b>
