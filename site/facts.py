@@ -206,7 +206,8 @@ def _large() -> dict[str, Any] | None:
     folder = RUNS / "step11/base-rule-large-seed1"
     if not (folder / "turns.jsonl").exists():
         return None
-    run = read_run(folder, STOPPED.get("step11/base-rule-large-seed1"))
+    done = len((folder / "turns.jsonl").read_text().splitlines()) >= 200
+    run = read_run(folder, STOPPED["step11/base-rule-large-seed1"] if done else None)
     rows = run["rows"]
     marks = [t for t in (10, 40, 80, 120, 160, 200) if t <= len(rows)]
     return {"run": run, "curve": [{"turn": t, "holders": rows[t - 1]["holders"],
@@ -214,9 +215,15 @@ def _large() -> dict[str, Any] | None:
             "hours": sum(r["wall_seconds"] for r in rows) / 3600, "agents": run["config"]["agents"]}
 
 
-def gather() -> dict[str, Any]:
+def gather(publish: bool = False) -> dict[str, Any]:
     """
     Read every record the pages draw on.
+
+    Parameters
+    ----------
+    publish : bool
+        For the published pages: leave out any thinking run still going, so
+        that no page shows an unfinished result; it is added when it ends.
 
     Returns
     -------
@@ -238,6 +245,8 @@ def gather() -> dict[str, Any]:
         "hold": _summary(_group("step8/mix-hold-load-seed{}", seeds3) + _group("step8/mix-hold-board-seed{}", seeds3)),
     }
     facts["think"] = {v: read_run(RUNS / f"step10/think-{v}-seed1") for v in ("grip", "load", "board")}
+    if publish:
+        facts["think"] = {v: r for v, r in facts["think"].items() if r["outcome"] != "running"}
     facts["sonnet"] = [read_run(RUNS / f"step7/{name}", STOPPED.get(f"step7/{name}")) for name in
                        ("ai-small-seed1", "ai-vision-grip-seed1", "ai-vision-load-seed1", "ai-vision-board-seed1",
                         "ai-nothink-grip-seed1", "ai-nothink-load-seed1", "ai-nothink-board-seed1")]

@@ -1,6 +1,6 @@
 # Before "Piano Movers" goes on marcus-ai.dev
 
-Nothing here is published until Larry says so.
+Published on 9 December 2026 on Larry's go ("go with your recommendation and publish on gh-pages"). Rebuild with `--publish` and copy again when the remaining runs end.
 
 ## Waiting on Larry
 

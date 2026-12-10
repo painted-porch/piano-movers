@@ -306,8 +306,54 @@ def pending(f: dict[str, Any]) -> str:
     return f" Still running: {', '.join(open_runs)}." if open_runs else ""
 
 
+#: The house head tags of the published pages, in place of the draft's ``noindex``.
+HEAD_STORY = """<link rel="canonical" href="https://marcus-ai.dev/piano-movers/">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="On the Record">
+<meta property="og:url" content="https://marcus-ai.dev/piano-movers/">
+<meta property="og:title" content="Ants carry furniture through a maze without a word. So did thirty AI agents.">
+<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out as often as agents following the real ants' habits. Every run is on the record.">
+<meta property="og:image" content="https://marcus-ai.dev/piano-movers/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Piano Movers. Ants carry furniture through a maze without a word. So did thirty AI agents. AI agents got the load out in 5 of 5 runs; agents following the real ants' habits in 4 of 5; agents pulling at random in 0 of 5.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Piano Movers">
+<meta name="twitter:description" content="Ants carry furniture through a maze without a word. So did thirty AI agents, coordinating only through a shared board.">
+<meta name="twitter:image" content="https://marcus-ai.dev/piano-movers/share-card.png">"""
+HEAD_RECORD = """<link rel="canonical" href="https://marcus-ai.dev/piano-movers/record.html">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="On the Record">
+<meta property="og:url" content="https://marcus-ai.dev/piano-movers/record.html">
+<meta property="og:title" content="The record: every run behind Piano Movers">
+<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out as often as agents following the real ants' habits. Every run is on the record.">
+<meta property="og:image" content="https://marcus-ai.dev/piano-movers/share-card.png">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1600">
+<meta property="og:image:height" content="900">
+<meta property="og:image:alt" content="Piano Movers. Ants carry furniture through a maze without a word. So did thirty AI agents. AI agents got the load out in 5 of 5 runs; agents following the real ants' habits in 4 of 5; agents pulling at random in 0 of 5.">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="Piano Movers">
+<meta name="twitter:description" content="Ants carry furniture through a maze without a word. So did thirty AI agents, coordinating only through a shared board.">
+<meta name="twitter:image" content="https://marcus-ai.dev/piano-movers/share-card.png">"""
+#: The scripts every published story and record page ends with: the site's page counter, and GitHub's star button on the story.
+COUNTER = '<script data-goatcounter="https://graylabs.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>'
+BUTTONS = '<script async defer src="https://buttons.github.io/buttons.js"></script>'
+
+
+def published(page: str, head: str, scripts: str) -> str:
+    """Turn a draft page into the published one: indexable, with the house head tags and closing scripts."""
+    robots = '<meta name="robots" content="noindex">'
+    if page.count(robots) != 1 or page.count("</body>") != 1:
+        raise SystemExit("a page lacks the draft's noindex line or its closing body tag")
+    page = "\n".join(line for line in page.split("\n") if not line.lstrip().startswith(".draft{"))
+    return page.replace(robots, head).replace("</body>", scripts + "\n</body>")
+
+
 def main() -> int:
-    """Write the draft pages."""
+    """Write the pages: the draft by default, the published pages with ``--publish``."""
+    import argparse
     import datetime
     import subprocess
 
@@ -326,7 +372,10 @@ def main() -> int:
     # width that is this shape, so the maze fills the well's width with no bands at the sides.
     pad = 0.03 * end
     aspect = f"640/{round(640 * (breadth + 2 * pad) / (end + 2 * pad) + 30)}"
-    f = facts_module.gather()
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--publish", action="store_true", help="write the pages as published: no draft notice, indexable")
+    publish = parser.parse_args().publish
+    f = facts_module.gather(publish=publish)
     replays: dict[str, dict[str, str]] = {}
     for stem, shown in REPLAYS.items():
         run = RUNS / shown["record"]
@@ -346,13 +395,17 @@ def main() -> int:
     commit = subprocess.run(["git", "rev-parse", "--short", "HEAD"], check=True, capture_output=True, text=True,
                             cwd=ROOT).stdout.strip()
     built = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
-    draft = DRAFT.replace("__BUILT__", built).replace("__COMMIT__", commit).replace("__PENDING__", pending(f))
+    draft = "" if publish else DRAFT.replace("__BUILT__", built).replace("__COMMIT__", commit).replace("__PENDING__", pending(f))
     panels = (page_story.panels(f, replays).replace("__KEY__", KEY).replace("__REALS__", reals())
               .replace("__PROMPT__", prompt).replace("__DRAFT__", draft))
     story = (STORY.replace("__FONTS__", FONTS).replace("__PAGE_CSS__", (HERE / "page.css").read_text())
              .replace("__EXTRA_CSS__", page_story.EXTRA_CSS).replace("__DOTS_JS__", DOTS_JS).replace("__PANELS__", panels))
+    record = page_record.render(f, FONTS, draft)
+    if publish:
+        story = published(story, HEAD_STORY, COUNTER + "\n" + BUTTONS)
+        record = published(record, HEAD_RECORD, COUNTER)
     (OUT / "index.html").write_text(story)
-    (OUT / "record.html").write_text(page_record.render(f, FONTS, draft))
+    (OUT / "record.html").write_text(record)
     share_card.write(f, FONTS, HERE, OUT)
     check_nothing_local(OUT)
     for path in sorted(OUT.rglob("*")):

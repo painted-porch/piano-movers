@@ -151,10 +151,15 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
                 f'<div class="rc-meta">{meta}</div></div><div class="record-rule" style="margin-top:9px"></div>'
                 f'<div class="record-rule d"></div></div>')
 
-    tb = think["board"]
-    board_think = (f"out in {tb['turns']} turns" if tb["outcome"] == "solved"
-                   else f"still running at turn {tb['turns']}" if tb["outcome"] == "running"
-                   else f"not out after {tb['turns']} turns")
+    tb = think.get("board")
+    board_think = "" if tb is None else (
+        f"out in {tb['turns']} turns" if tb["outcome"] == "solved"
+        else f"still running at turn {tb['turns']}" if tb["outcome"] == "running"
+        else f"not out after {tb['turns']} turns")
+    board_row = ("" if tb is None else f'<div class="row"><span>Seeing the whole room</span><span class="v">{board_think}'
+                 f' · thinking off got out {board["solved"]} time in {board["n"]}</span></div>')
+    which = ("one colony of each kind" if len(think) == 3
+             else "one colony feeling only its grip and one seeing the whole load")
     think_spent = sum(r["spent"] for r in think.values())
     large = f["large"]
 
@@ -261,13 +266,13 @@ __REALS__
     tl = think["load"]
     stall = sum(s == "c" for s in tl["states"])
     out.append(f"""<section class="panel" id="p8"><div class="inner">
-  {cap("Exhibit F:", "let them think first", f"Claude Haiku 5.5, thinking at high effort · 3 single runs · {money(think_spent)}")}
-  <p>Every AI colony so far had its thinking turned off. Last, I ran one colony of each kind with Haiku thinking hard before every answer. These are single runs, so they are a first look and not a counted result.</p>
+  {cap("Exhibit F:", "let them think first", f"Claude Haiku 5.5, thinking at high effort · {len(think)} single runs · {money(think_spent)}")}
+  <p>Every AI colony so far had its thinking turned off. Last, I ran {which} with Haiku thinking hard before every answer. These are single runs, so they are a first look and not a counted result.</p>
   {anim("think-load", "Replay: thinking AI agents that see the whole load", "Thirty thinking AI agents that see the whole load get it stuck in the second room, then carry it out.")}
   <div class="leaders">
     <div class="row"><span>Feeling its grip</span><span class="v ok">out in {think['grip']['turns']} turns · thinking off took {grip['solved_turns'][0]} to {grip['solved_turns'][-1]}</span></div>
     <div class="row"><span>Seeing the whole load</span><span class="v ok">out in {tl['turns']} turns · thinking off got out 0 times in {load['n']}</span></div>
-    <div class="row"><span>Seeing the whole room</span><span class="v">{board_think} · thinking off got out {board['solved']} time in {board['n']}</span></div>
+    {board_row}
   </div>
   <p><b>Thinking made the agents act.</b>{pulls} Feeling only its grip, the thinking colony was faster than any colony with thinking off. Seeing the whole load, a colony got the load out for the first time, but only after {stall} turns stuck in the second room, long past turn {t['judged_at']}, where I judged the others.</p>
   <p>One run of each cannot show that thinking is the reason. It does show that a colony seeing the whole load can get out.</p>

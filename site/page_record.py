@@ -156,7 +156,7 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
         curve = [[str(p["turn"]), str(p["holders"]), f"{p['seconds']:.1f} s"] for p in large["curve"]]
         large_body = _section(
             "A large colony", f"{large['agents']} rule agents · 1 run · no model, no cost",
-            f"<p>To see whether a colony the size of the paper's large ant groups could run on the board at all, {large['agents']} rule agents carried the paper's large load, which has 120 places to hold. The run was stopped at turn 200 by decision, since the answer was clear long before 900 turns. The time to play one turn grew far faster than the number of agents holding the load.</p>"
+            f"<p>To see whether a colony the size of the paper's large ant groups could run on the board at all, {large['agents']} rule agents carried the paper's large load, which has 120 places to hold. {'The run was stopped at turn 200 by decision' if large['run']['outcome'] != 'running' else 'The run is set to stop at turn 200'}, since the answer was clear long before 900 turns. The time to play one turn grew far faster than the number of agents holding the load.</p>"
             + _table(["Turn", "Agents holding", "Time for the turn"], curve)
             + f'<p class="foot">{large["run"]["turns"]} turns took {large["hours"]:.1f} hours. Marcus at the version used reads back every mark ever written each time an agent asks, which is <a href="https://github.com/painted-porch/marcus/issues/1028" target="_blank" rel="noopener">issue #1028</a>.</p>')
 
@@ -175,7 +175,7 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
                  f"<p>{f['probe']['moments']} moments were drawn at random from four Haiku colonies, at most one per turn, all with the load in the dead end. Each moment's message was sent unchanged to each model three times. Each answer was then tested in the simulation: the world was rebuilt as it stood, the agent's place given the answer, and one second run. An answer drew the load out if it left the T's short bar less deep in the pocket than simply holding on would have, by more than a micrometre. In {f['probe']['faithful']} of the {f['probe']['moments']} moments, replaying the agent's own answer landed the load within a tenth of where the run had it.</p>"
                  + _table(["Model", "Answers", "Drew it out", "No difference", "Pushed it deeper"], probe_rows)),
         _section("Thinking at high effort", "3 single runs · 9 Dec 2026 · Claude Haiku 5.5",
-                 "<p>One run in each setting, seed 1, a limit of $5 feeling the grip and $10 in the other two, with room for 16,000 tokens of answer.</p>"
+                 f"<p>Single runs, seed 1, with a limit of $5 feeling the grip and $10 seeing the whole load{' or the whole room' if 'board' in f['think'] else ''}, and room for 16,000 tokens of answer.</p>"
                  + _runs(list(f["think"].values()), lambda r: f"{SEES[r['config']['vision']].capitalize()}, thinking high")),
         _section("Trials with Claude Sonnet 5.5", "7 runs · 8 and 9 Dec 2026",
                  "<p>Single runs made to find faults before the counted batches. The first, with Sonnet's thinking on, spent most of its time in the dead end and was stopped by hand. Three more with thinking on were stopped within minutes because answers were being cut off. The last three ran with thinking off.</p>"
