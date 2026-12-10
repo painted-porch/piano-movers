@@ -7,3 +7,4 @@ __pycache__/
 site/piano-movers/
 site/share-card.html
 site/.chrome-profile/
+piano_movers.egg-info/
