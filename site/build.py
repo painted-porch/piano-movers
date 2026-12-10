@@ -312,7 +312,7 @@ HEAD_STORY = """<link rel="canonical" href="https://marcus-ai.dev/piano-movers/"
 <meta property="og:site_name" content="On the Record">
 <meta property="og:url" content="https://marcus-ai.dev/piano-movers/">
 <meta property="og:title" content="Ants carry furniture through a maze without a word. So did thirty AI agents.">
-<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out as often as agents following the real ants' habits. Every run is on the record.">
+<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out in all five runs, and agents following the real ants' habits in four. Every run is on the record.">
 <meta property="og:image" content="https://marcus-ai.dev/piano-movers/share-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1600">
@@ -327,7 +327,7 @@ HEAD_RECORD = """<link rel="canonical" href="https://marcus-ai.dev/piano-movers/
 <meta property="og:site_name" content="On the Record">
 <meta property="og:url" content="https://marcus-ai.dev/piano-movers/record.html">
 <meta property="og:title" content="The record: every run behind Piano Movers">
-<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out as often as agents following the real ants' habits. Every run is on the record.">
+<meta property="og:description" content="Thirty copies of an AI model carried a T-shaped load through two narrow openings, coordinating only through a shared board. They got it out in all five runs, and agents following the real ants' habits in four. Every run is on the record.">
 <meta property="og:image" content="https://marcus-ai.dev/piano-movers/share-card.png">
 <meta property="og:image:type" content="image/png">
 <meta property="og:image:width" content="1600">
