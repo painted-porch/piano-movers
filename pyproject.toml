@@ -5,6 +5,9 @@ description = "A rebuild of the ant and human piano-movers puzzle of Dreyer et a
 requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "matplotlib", "box2d"]
 
+[tool.setuptools]
+packages = ["piano_movers"]
+
 [tool.pytest.ini_options]
 markers = ["unit: fast isolated test", "slow: takes more than a second"]
 testpaths = ["tests"]
