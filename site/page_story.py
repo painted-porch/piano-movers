@@ -11,6 +11,8 @@ from __future__ import annotations
 import html
 from typing import Any
 
+from facts import DEAD_END
+
 WORDS = {0: "none", 1: "one", 2: "two", 3: "three", 4: "four", 5: "five", 6: "six", 7: "seven", 8: "eight",
          9: "nine", 10: "ten", 12: "twelve", 15: "fifteen", 30: "thirty"}
 
@@ -138,7 +140,8 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
     rows = {r["brain"]: r for r in probe["rows"]}
     opus, fable = rows["Opus 5.5"], rows["Fable 5.2"]
     g_off, l_off = c["grip_off_seed1"], c["load_off_seed1"]
-    g_on, l_on = c["think"].get("grip"), c["think"].get("load")
+    g_on, l_on, b_on = c["think"].get("grip"), c["think"].get("load"), c["think"].get("board")
+    b_off = c["board_off_seed1"]
 
     def anim(stem: str, title: str, fallback: str) -> str:
         r = replays[stem]
@@ -155,9 +158,9 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
     board_think = "" if tb is None else (
         f"out in {tb['turns']} turns" if tb["outcome"] == "solved"
         else f"still running at turn {tb['turns']}" if tb["outcome"] == "running"
-        else f"not out after {tb['turns']} turns")
-    board_row = ("" if tb is None else f'<div class="row"><span>Seeing the whole room</span><span class="v">{board_think}'
-                 f' · thinking off got out {board["solved"]} time in {board["n"]}</span></div>')
+        else f"no money left at turn {tb['turns']}")
+    board_row = ("" if tb is None else f'<div class="row"><span>Seeing the whole room</span><span class="v"><span class="nw">{board_think}</span>'
+                 f' · <span class="nw">thinking off: {board["solved"]} of {board["n"]}</span></span></div>')
     which = ("one colony of each kind" if len(think) == 3
              else "one colony feeling only its grip and one seeing the whole load")
     think_spent = sum(r["spent"] for r in think.values())
@@ -263,6 +266,16 @@ __REALS__
         pulls = (f" Feeling only its grip, a thinking agent pulled in {_pct(g_on['pull'], g_on['answers'])} of every 100 answers,"
                  f" against {_pct(g_off['pull'], g_off['answers'])} with thinking off. Seeing the whole load, it pulled in"
                  f" {_pct(l_on['pull'], l_on['answers'])} against {_pct(l_off['pull'], l_off['answers'])}.")
+        if b_on and tb is not None and tb["outcome"] != "running":
+            pulls += (f" Seeing the whole room, {_pct(b_on['pull'], b_on['answers'])} against"
+                      f" {_pct(b_off['pull'], b_off['answers'])}.")
+    room = ""
+    if tb is not None and tb["outcome"] not in ("running", "solved"):
+        entered = next(i + 1 for i, s in enumerate(tb["states"]) if s == DEAD_END) if DEAD_END in tb["states"] else None
+        room = ("" if entered is None else
+                f"<p>Seeing the whole room, the thinking colony took the load into the dead end at turn {entered},"
+                f" and the load spent {tb['dead_end_turns']} turns there before the money ran out."
+                " Acting more helped only where the load could move.</p>")
     tl = think["load"]
     stall = sum(s == "c" for s in tl["states"])
     out.append(f"""<section class="panel" id="p8"><div class="inner">
@@ -270,11 +283,12 @@ __REALS__
   <p>Every AI colony so far had its thinking turned off. Last, I ran {which} with Haiku thinking hard before every answer. These are single runs, so they are a first look and not a counted result.</p>
   {anim("think-load", "Replay: thinking AI agents that see the whole load", "Thirty thinking AI agents that see the whole load get it stuck in the second room, then carry it out.")}
   <div class="leaders">
-    <div class="row"><span>Feeling its grip</span><span class="v ok">out in {think['grip']['turns']} turns · thinking off took {grip['solved_turns'][0]} to {grip['solved_turns'][-1]}</span></div>
-    <div class="row"><span>Seeing the whole load</span><span class="v ok">out in {tl['turns']} turns · thinking off got out 0 times in {load['n']}</span></div>
+    <div class="row"><span>Feeling its grip</span><span class="v ok"><span class="nw">out in {think['grip']['turns']} turns</span> · <span class="nw">thinking off: {grip['solved_turns'][0]} to {grip['solved_turns'][-1]}</span></span></div>
+    <div class="row"><span>Seeing the whole load</span><span class="v ok"><span class="nw">out in {tl['turns']} turns</span> · <span class="nw">thinking off: {load['solved']} of {load['n']}</span></span></div>
     {board_row}
   </div>
   <p><b>Thinking made the agents act.</b>{pulls} Feeling only its grip, the thinking colony was faster than any colony with thinking off. Seeing the whole load, a colony got the load out for the first time, but only after {stall} turns stuck in the second room, long past turn {t['judged_at']}, where I judged the others.</p>
+  {room}
   <p>One run of each cannot show that thinking is the reason. It does show that a colony seeing the whole load can get out.</p>
   <p class="foot">Before the counted runs I made single trials with Claude Sonnet 5.5, thinking off, one in each setting. Feeling its grip it got out in {f['sonnet'][4]['turns']} turns, and seeing the whole load in {f['sonnet'][5]['turns']}. Seeing the whole room it was still in the dead end when I stopped it after {f['sonnet'][6]['turns']} turns and {money(f['sonnet'][6]['spent'])}. The record page lists them.</p>
 </div></section>""")
@@ -299,8 +313,8 @@ __REALS__
 
     large_line = ""
     if large and len(large["curve"]) >= 3:
-        first, last = large["curve"][1], large["curve"][-1]
-        large_line = (f"""  <p><b>The groups are small.</b> The paper's most striking result is about large groups of ants. I tried one large colony, {large['agents']} rule agents on a load with 120 places, and the board could not keep up. A turn that should take a second took {first['seconds']:.0f} seconds at turn {first['turn']} and {last['seconds']:.0f} seconds by turn {last['turn']}, because the version of Marcus I used reads back every mark ever written each time an agent asks (<a href="https://github.com/painted-porch/marcus/issues/1028" target="_blank" rel="noopener">issue #1028</a>). AI colonies that large wait on that fix.</p>\n""")
+        first, last = large["curve"][0], large["curve"][-1]
+        large_line = (f"""  <p><b>The groups are small.</b> The paper's most striking result is about large groups of ants. I tried one large colony, {large['agents']} rule agents on a load with 120 places, and the board could not keep up. A turn that should take a second took about {first['seconds']:.0f} seconds in its first {first['last']} turns and about {last['seconds']:.0f} seconds in turns {last['first']} to {last['last']}, because the version of Marcus I used reads back every mark ever written each time an agent asks (<a href="https://github.com/painted-porch/marcus/issues/1028" target="_blank" rel="noopener">issue #1028</a>). AI colonies that large wait on that fix.</p>\n""")
     out.append(f"""<section class="panel" id="p10"><div class="inner">
   <span class="eyebrow">What this does not show</span>
   <h2>The limits, plainly</h2>
@@ -323,6 +337,7 @@ __REALS__
 
 #: The page's own additions to the house layout: the run tallies, the split bars and the draft box.
 EXTRA_CSS = """
+  .leaders .nw{white-space:nowrap;}
   .draft{font-family:var(--mono);font-size:14px;line-height:1.45;color:var(--red);border:1.5px dashed var(--red);padding:10px 12px;margin:0 0 18px;background:var(--panel);}
   .reals{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:16px 0 6px;align-items:start;}
   .reals .col{display:flex;flex-direction:column;gap:14px;}

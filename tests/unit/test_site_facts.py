@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "site"))
 
-from facts import actions, call_times, fisher_greater, read_run, solved_by
+from facts import actions, call_times, fisher_greater, read_run, solved_by, turn_blocks
 
 pytestmark = pytest.mark.unit
 
@@ -118,3 +118,17 @@ class TestCallTimes:
         run = _run(tmp_path / "r", CONFIG, ["a"])
         (run / "calls.jsonl").write_text("\n".join(json.dumps(c) for c in calls))
         assert call_times(run, "query_project_history") == {"first": 1.5, "last": 7.5, "calls": 8, "failed": 0}
+
+
+class TestTurnBlocks:
+    """Test suite for summarising a run's turns in blocks."""
+
+    def test_medians_of_holders_and_seconds_per_block_of_turns(self) -> None:
+        """Each block reports its first and last turn and the middle value of holders and seconds; a short last block is kept."""
+        rows = [{"turn": i + 1, "holders": h, "wall_seconds": w}
+                for i, (h, w) in enumerate([(1, 1.0), (3, 3.0), (5, 2.0), (10, 9.0), (20, 30.0)])]
+        assert turn_blocks(rows, size=2) == [
+            {"first": 1, "last": 2, "holders": 2.0, "seconds": 2.0},
+            {"first": 3, "last": 4, "holders": 7.5, "seconds": 5.5},
+            {"first": 5, "last": 5, "holders": 20, "seconds": 30.0},
+        ]

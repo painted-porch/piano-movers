@@ -1,31 +1,25 @@
-# Before "Piano Movers" goes on marcus-ai.dev
+# "Piano Movers" on marcus-ai.dev
 
-Published on 9 December 2026 on Larry's go ("go with your recommendation and publish on gh-pages"). Rebuild with `--publish` and copy again when the remaining runs end.
+Published on 9 December 2026 on Larry's go ("go with your recommendation and publish on gh-pages").
+Republished the same night once the last two runs ended: the board-vision colony with thinking at high effort (`step10/think-board-seed1`, Maria M-0107) and the large-load rule colony stopped at turn 200 (`step11/base-rule-large-seed1`, M-0105).
+No run is pending; every number on the pages is final unless new runs are added.
 
-## Waiting on Larry
+## Still waiting on Larry
 
-- The headline. The draft uses "Ants carry furniture through a maze without a word. So did thirty AI agents." (Larry 2026-12-09: the story is the agents mimicking ants on a semi-complex task) (`HEADLINE` in `page_story.py`, also on the share card and the front-page card).
 - Whether the piano-movers code goes on GitHub, which would let the record page link to it; creating a repository needs his go.
-- The go to publish.
 
-## Waiting on runs
+## How to republish
 
-- The board-vision colony with thinking at high effort (`step10/think-board-seed1`).
-- The large-load rule colony, stopped at turn 200 (`step11/base-rule-large-seed1`).
+1. Rebuild: `.venv/bin/python site/build.py --publish`.
+   Publish mode leaves out any run still going, swaps the draft notice and `noindex` for the canonical, og and twitter tags, and adds the GoatCounter and `buttons.js` scripts.
+2. Check the story and record pages by eye at 1400 and 390 pixels wide.
+3. Copy `site/piano-movers/` into `~/dev/marcus-worktrees/gh-pages/piano-movers/` with `rsync -a --delete --exclude SOURCE`, then update the commit in `piano-movers/SOURCE`.
+4. Commit there with `PRE_COMMIT_ALLOW_NO_CONFIG=1` and the house message `Piano Movers: <one sentence>`, and push without force.
+5. Check that the Pages build reached the new commit and that every page returns 200.
 
-Both are read by `facts.py`; a rebuild after they end updates every number, and the draft notice names any run still going.
-
-## To switch at publish
-
-- Remove the DRAFT notice (`DRAFT` in `build.py`) and `robots noindex` from the story and record pages; keep `noindex` on the replay pages.
-- Add `link rel=canonical`, the og and twitter tags (`og:site_name` "On the Record", image `share-card.png` with its size and alt text).
-- Add the GoatCounter script and GitHub's `buttons.js` to the story and record pages.
-- Copy `site/piano-movers/` into the `piano-movers/` directory of `gh-pages`, keep its `SOURCE` stamp, apply `front-page-card.html` to the front page, and commit with the house message `Piano Movers: <one sentence>`.
-
-## Already done (2026-12-09)
+## What the pages hold
 
 - Every number on the story page, the record page and the share card is read from the run records by `facts.py` (unit tests in `tests/unit/test_site_facts.py`).
 - Story: hero ledger, the real experiment with the lab's videos embedded and credited, the setup with the instructions word for word, Exhibits A to F, what this says about Marcus, the limits, and the total model cost.
-- Record page: definitions with a worked example of the test used, one section per batch with its runs, what it cost with list prices, what went wrong, method and limits.
+- Record page: definitions with a worked example of the test used, one section per batch with its runs, the large colony's turn times by block of 50 turns with the board-read times, what it cost with list prices, what went wrong, method and limits.
 - Share card (1600 by 900) and front-page card.
-- Checked by eye at 1400 and 390 pixels wide, with nothing wider than the screen on a phone.

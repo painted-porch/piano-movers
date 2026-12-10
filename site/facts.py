@@ -153,6 +153,32 @@ def call_times(folder: Path, tool: str) -> dict[str, Any]:
             "calls": len(rows), "failed": sum(1 for c in rows if not c.get("ok", False))}
 
 
+def turn_blocks(rows: list[dict[str, Any]], size: int = 50) -> list[dict[str, Any]]:
+    """
+    Summarise a run's turns in consecutive blocks, by their middle values.
+
+    Single turns vary a lot in how long they take, so a block's median says
+    more about the trend than any one turn does.
+
+    Parameters
+    ----------
+    rows : list[dict[str, Any]]
+        The run's turns in order, each with ``turn``, ``holders`` and ``wall_seconds``.
+    size : int
+        Turns per block; a shorter last block is kept.
+
+    Returns
+    -------
+    list[dict[str, Any]]
+        One dict per block: ``first`` and ``last`` turn, and the median
+        ``holders`` and ``seconds`` (wall time to play one turn).
+    """
+    return [{"first": block[0]["turn"], "last": block[-1]["turn"],
+             "holders": statistics.median(r["holders"] for r in block),
+             "seconds": statistics.median(r["wall_seconds"] for r in block)}
+            for block in (rows[i:i + size] for i in range(0, len(rows), size))]
+
+
 def fisher_greater(a: int, n_a: int, b: int, n_b: int) -> float:
     """
     One-sided Fisher exact test that group A solves more often than group B.
@@ -236,9 +262,7 @@ def _large() -> dict[str, Any] | None:
     done = len((folder / "turns.jsonl").read_text().splitlines()) >= 200
     run = read_run(folder, STOPPED["step11/base-rule-large-seed1"] if done else None)
     rows = run["rows"]
-    marks = [t for t in (10, 40, 80, 120, 160, 200) if t <= len(rows)]
-    return {"run": run, "curve": [{"turn": t, "holders": rows[t - 1]["holders"],
-                                   "seconds": rows[t - 1]["wall_seconds"]} for t in marks],
+    return {"run": run, "curve": turn_blocks(rows),
             "hours": sum(r["wall_seconds"] for r in rows) / 3600, "agents": run["config"]["agents"],
             "reads": call_times(folder, "query_project_history") if (folder / "calls.jsonl").exists() else None}
 
@@ -293,13 +317,13 @@ def gather(publish: bool = False) -> dict[str, Any]:
         "dice_vs_hold": fisher_greater(facts["dice"]["solved"], 6, facts["hold"]["solved"], 6),
         "judged_at": j,
     }
-    off = {v: [actions(r["folder"]) for r in facts[v]["runs"]] for v in ("grip", "load")}
+    off = {v: [actions(r["folder"]) for r in facts[v]["runs"]] for v in ("grip", "load", "board")}
     stuck = [actions(r["folder"], state=DEAD_END) for r in facts["load"]["runs"] + facts["board"]["runs"]]
     facts["choices"] = {
         "dead_end_hold": sum(a["hold"] for a in stuck), "dead_end_answers": sum(a["answers"] for a in stuck),
-        "grip_off_seed1": off["grip"][0], "load_off_seed1": off["load"][0],
-        "think": {v: actions(facts["think"][v]["folder"]) for v in ("grip", "load")
-                  if (facts["think"][v]["folder"] / "brain-calls.jsonl").exists()},
+        "grip_off_seed1": off["grip"][0], "load_off_seed1": off["load"][0], "board_off_seed1": off["board"][0],
+        "think": {v: actions(r["folder"]) for v, r in facts["think"].items()
+                  if (r["folder"] / "brain-calls.jsonl").exists()},
     }
     colony_spend = sum(r["spent"] for k in ("grip", "load", "board", "dice", "hold") for r in facts[k]["runs"])
     colony_spend += sum(r["spent"] for r in facts["think"].values())
