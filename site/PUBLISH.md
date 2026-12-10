@@ -4,9 +4,14 @@ Published on 9 December 2026 on Larry's go ("go with your recommendation and pub
 Republished the same night once the last two runs ended: the board-vision colony with thinking at high effort (`step10/think-board-seed1`, Maria M-0107) and the large-load rule colony stopped at turn 200 (`step11/base-rule-large-seed1`, M-0105).
 No run is pending; every number on the pages is final unless new runs are added.
 
+## The code on GitHub
+
+Larry approved a repository on 10 December 2026 ("Yes piano-movers code gets its own github repository").
+It was created private, as `painted-porch/piano-movers`, like the other experiment repositories in the organization.
+
 ## Still waiting on Larry
 
-- Whether the piano-movers code goes on GitHub, which would let the record page link to it; creating a repository needs his go.
+- Whether `painted-porch/piano-movers` is made public. Once it is, the record page and the share card's "Open source · MIT" can link to it; until then they do not, since readers could not open a private repository.
 
 ## How to republish
 
