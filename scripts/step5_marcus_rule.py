@@ -12,7 +12,7 @@ how the board's reply times grow as marks pile up.
 Usage
 -----
     .venv/bin/python scripts/step5_marcus_rule.py OUT_DIR --size small --turns 300 \\
-        --checkout ~/dev/marcus-worktrees/termite-kernel-pin --server-python <python with Marcus's deps>
+        --checkout ~/dev/marcus-worktrees/kernel-v042 --server-python <python with Marcus's deps>
 """
 
 from __future__ import annotations

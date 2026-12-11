@@ -17,8 +17,9 @@ What a run leaves in OUT_DIR:
 place's role and pulling angle, and the turn's arrivals, let-goes and
 knock-offs, after each turn; ``calls.jsonl`` every board
 call's timing; ``brain-calls.jsonl`` every model call (model brain only);
-``results.json`` the outcome and the bill; ``kernel-logs/`` the kernel's
-logs for the run; ``data/`` the kernel's data directory.
+``results.json`` the outcome and the bill; ``data/`` the kernel's data directory,
+with its logs for the run under ``data/logs/`` (a kernel older than release
+0.4.0 wrote them into its checkout, and they were moved to ``kernel-logs/``).
 
 Usage
 -----
