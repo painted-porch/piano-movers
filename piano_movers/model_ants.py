@@ -22,6 +22,7 @@ from pathlib import Path
 from typing import Any
 
 from piano_movers.ant_brain import parse_action, system_prompt, turn_prompt
+from piano_movers.robust_probe import instructions
 from piano_movers.world import Action, GripSense
 
 
@@ -60,6 +61,9 @@ def thinking_off(model: str) -> dict[str, str]:
     return dict(_THINKING_OFF.get(model, {"type": "disabled"}))
 
 
+COLONY_WORDINGS = ("original", "reworded-a", "reworded-b")
+"""Instruction wordings a colony can run with; goal-free is left out because it also changes board messages."""
+
 THINKING = ("default", "disabled", "high")
 """The thinking settings a run can ask for (see :class:`ModelAnts`)."""
 
@@ -84,6 +88,10 @@ class ModelAnts:
         Where every call is written, one JSON line each.
     vision : str
         The vision setting, which picks the instructions (:func:`system_prompt`).
+    wording : str
+        ``"original"`` (the step 7 instructions) or a reworded set of the same
+        content (``"reworded-a"``, ``"reworded-b"``, :mod:`piano_movers.robust_probe`);
+        the turn messages are the same under every allowed wording.
     thinking : str
         ``"default"`` sends no thinking setting, so the model does as shipped;
         ``"disabled"`` asks it to answer without thinking first, with the
@@ -93,13 +101,16 @@ class ModelAnts:
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
-                 record: Path, vision: str = "grip", thinking: str = "default") -> None:
+                 record: Path, vision: str = "grip", thinking: str = "default", wording: str = "original") -> None:
         if thinking not in THINKING:
             raise ValueError(f"thinking must be one of {THINKING}, not {thinking!r}")
         self.thinking = thinking
         self.client, self.model, self.price, self.max_tokens = client, model, price, max_tokens
         self.cap_usd, self.record = cap_usd, record
-        self.system = system_prompt(vision)
+        if wording not in COLONY_WORDINGS:
+            raise ValueError(f"wording must be one of {COLONY_WORDINGS}, not {wording!r}")
+        self.wording = wording
+        self.system = system_prompt(vision) if wording == "original" else instructions(vision, wording)
         self.spent = 0.0
         self.calls = 0
         self.turn = 0

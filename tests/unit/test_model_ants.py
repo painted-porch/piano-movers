@@ -78,6 +78,28 @@ class TestVisionInstructions:
                           record=tmp_path / "c.jsonl", vision="board")
         assert brain.system == system_prompt("board")
 
+    def test_model_ants_can_be_given_reworded_instructions(self, tmp_path: Path) -> None:
+        """With a wording, model ants get that wording's instructions for their vision."""
+        from piano_movers.robust_probe import instructions
+
+        brain = ModelAnts(FakeClient("ACTION: HOLD"), model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=1.0,
+                          record=tmp_path / "c.jsonl", vision="load", wording="reworded-b")
+        assert brain.system == instructions("load", "reworded-b")
+
+    def test_original_wording_keeps_the_step7_instructions(self, tmp_path: Path) -> None:
+        """The default wording leaves the colonies' instructions exactly as they were."""
+        from piano_movers.ant_brain import system_prompt
+
+        brain = ModelAnts(FakeClient("ACTION: HOLD"), model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=1.0,
+                          record=tmp_path / "c.jsonl", vision="grip", wording="original")
+        assert brain.system == system_prompt("grip")
+
+    def test_a_wording_that_changes_the_messages_is_refused(self, tmp_path: Path) -> None:
+        """Goal-free also changes the board messages, which colonies do not do, so it is refused."""
+        with pytest.raises(ValueError):
+            ModelAnts(FakeClient("ACTION: HOLD"), model="m", price=(2.0, 10.0), max_tokens=1024, cap_usd=1.0,
+                      record=tmp_path / "c.jsonl", vision="grip", wording="goal-free")
+
 
 class TestThinking:
     """Test suite for asking the model with its thinking turned off."""
