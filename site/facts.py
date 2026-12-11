@@ -248,7 +248,9 @@ def _cost_lines() -> list[dict[str, Any]]:
     for label, pattern in (("Single questions to Sonnet 5.5 (step 6)", "step6-probe/*.jsonl"),
                            ("The same questions, shorter instructions", "step6b-probe-short/*.jsonl"),
                            ("The stuck-moment probe: Haiku and Sonnet", "step8/probe/calls.jsonl"),
-                           ("The stuck-moment probe: Opus and Fable", "step8/probe-opus-fable/calls.jsonl")):
+                           ("The stuck-moment probe: Opus and Fable", "step8/probe-opus-fable/calls.jsonl"),
+                           ("Robustness probe: what is shown, and other wordings",
+                            "robustness-20261211/probes/*calls.jsonl")):
         usd, n = calls_usd(pattern)
         lines.append({"what": label, "usd": usd, "calls": n})
     return lines
@@ -265,6 +267,43 @@ def _large() -> dict[str, Any] | None:
     return {"run": run, "curve": turn_blocks(rows),
             "hours": sum(r["wall_seconds"] for r in rows) / 3600, "agents": run["config"]["agents"],
             "reads": call_times(folder, "query_project_history") if (folder / "calls.jsonl").exists() else None}
+
+
+#: The robustness work of 11 December 2026 (M-0156 to M-0184): free rule-colony sweep, single-decision probes, and
+#: colonies given the same instructions in other words.
+ROBUST = RUNS / "robustness-20261211"
+
+
+def hold_share(runs: list[dict[str, Any]]) -> float:
+    """
+    Return the share of a model colony group's answers that held on, over every answer of every run.
+
+    Parameters
+    ----------
+    runs : list[dict[str, Any]]
+        Runs from :func:`read_run`, each with ``brain-calls.jsonl``.
+
+    Returns
+    -------
+    float
+    """
+    counts = [actions(r["folder"]) for r in runs]
+    return sum(c["hold"] for c in counts) / sum(c["answers"] for c in counts)
+
+
+def _robust() -> dict[str, Any]:
+    """The robustness findings the story quotes: probe gaps, rule colonies made to hold, and their costs."""
+    probe = json.loads((ROBUST / "probes/summary.json").read_text())
+    gaps = probe["tests"]["P3_and_P4_gaps"]
+    sweep = {a["arm"]: a for a in json.loads((ROBUST / "free-sweep/summary.json").read_text())["arms"]}
+    return {
+        "load_minus_grip": gaps["hold: load - grip, original"]["mean_diff"],
+        "scrambled_minus_grip": probe["tests"]["P2"]["hold: load scrambled - grip"]["mean_diff"],
+        "reworded_gaps": [gaps["hold: load - grip, reworded-a"]["mean_diff"],
+                          gaps["hold: load - grip, reworded-b"]["mean_diff"]],
+        "probe_calls": probe["calls"], "probe_spent": probe["spent_usd"],
+        "rule": sweep["rule"], "held": sweep["hold+75"],
+    }
 
 
 def gather(publish: bool = False) -> dict[str, Any]:
@@ -296,6 +335,12 @@ def gather(publish: bool = False) -> dict[str, Any]:
         "dice": _summary(_group("step8/mix-dice-load-seed{}", seeds3) + _group("step8/mix-dice-board-seed{}", seeds3)),
         "hold": _summary(_group("step8/mix-hold-load-seed{}", seeds3) + _group("step8/mix-hold-board-seed{}", seeds3)),
     }
+    facts["reworded"] = {v: _summary(_group(f"robustness-20261211/c2/{v}-reworded-b-seed{{}}", seeds3))
+                         for v in ("grip", "load")}
+    facts["holding"] = {"grip": hold_share(facts["grip"]["runs"]), "load": hold_share(facts["load"]["runs"]),
+                        "grip_reworded": hold_share(facts["reworded"]["grip"]["runs"]),
+                        "load_reworded": hold_share(facts["reworded"]["load"]["runs"])}
+    facts["robust"] = _robust()
     facts["think"] = {v: read_run(RUNS / f"step10/think-{v}-seed1") for v in ("grip", "load", "board")}
     if publish:
         facts["think"] = {v: r for v, r in facts["think"].items() if r["outcome"] != "running"}
@@ -327,6 +372,7 @@ def gather(publish: bool = False) -> dict[str, Any]:
     }
     colony_spend = sum(r["spent"] for k in ("grip", "load", "board", "dice", "hold") for r in facts[k]["runs"])
     colony_spend += sum(r["spent"] for r in facts["think"].values())
+    colony_spend += sum(r["spent"] for v in ("grip", "load") for r in facts["reworded"][v]["runs"])
     colony_spend += sum(r["spent"] for r in facts["sonnet"]) + sum(r["spent"] for r in facts["checks"])
     facts["costs"] = {"colonies": colony_spend, "questions": _cost_lines()}
     facts["costs"]["total"] = colony_spend + sum(line["usd"] for line in facts["costs"]["questions"])

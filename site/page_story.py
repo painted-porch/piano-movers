@@ -134,6 +134,9 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
     rule, chance_, grip, load, board = f["rule"], f["chance"], f["grip"], f["load"], f["board"]
     dice, hold, t, c = f["dice"], f["hold"], f["tests"], f["choices"]
     think, probe = f["think"], f["probe"]
+    rw, hs, rb = f["reworded"], f["holding"], f["robust"]
+    rw_spent = sum(r["spent"] for v in ("grip", "load") for r in rw[v]["runs"])
+    grip_caps = sorted(r["turns"] for r in rw["grip"]["runs"] if r["outcome"] == "spending limit")
     reached = sum(any(s in ("c", "e", "e'", "f", "g", "h") for s in r["states"]) for r in chance_["runs"])
     seeing = load["runs"] + board["runs"]
     caps = sorted(r["turns"] for r in seeing if r["outcome"] == "spending limit")
@@ -177,11 +180,13 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
   <h1>{HEADLINE[0]} <span class="grad">{HEADLINE[1]}</span></h1>
   <p class="standfirst">Marcus is open-source software for running AI agents as a team. The agents never message each other. They share one board, take their work from it, and write down what they did. This page puts that to a test that ants pass every day: carrying something too big for any one of them through a gap it barely fits.</p>
   <p class="byline">By Lawrence Gray, PhD, Gray Labs, who built Marcus. The puzzle, and the films of real ants and people on this page, come from a 2025 study by Ofer Feinerman's lab at the Weizmann Institute of Science, published in <i>PNAS</i>. Its authors took no part in this work, and nothing here implies their endorsement. Every run on this page left a record, and <a href="record.html">the record page</a> lists each one with what it cost.</p>
+  <p class="byline"><b>Corrected 11 December 2026.</b> This page first said that seeing more made the agents worse. Further tests showed that the outcome turned on how often the agents pulled, which the wording of their instructions changed as much as what they saw. <a href="#p8b">Exhibit G</a> has the tests, and <a href="record.html#correction">the record</a> says what changed.</p>
   <div class="problem">
     <span class="ledg-tag">Thirty AI agents · one T-shaped load · two narrow openings</span>
     <div class="ledg-sub"><b>Picture thirty movers and one awkward piece of furniture.</b> The load is shaped like a T, and it has to pass through two narrow openings, one in each of two walls. Each mover is an AI agent, which is one copy of an AI model making its own choices. An agent holds the load at one place, and once a second it chooses to pull, hold on or let go. Nobody can talk. In the first version an agent knows only what its own grip feels, the way an ant does.</div>
     <div class="ledg-stat"><span class="ledg-num green">{grip['solved']} of {grip['n']}</span><span class="ledg-cap">runs got the load out when each agent felt only its own grip. That is at least as well as agents following the real ants' habits ({rule['solved']} of {rule['n']}), and far better than agents that pulled at random ({chance_['solved']} of {chance_['n']}).</span></div>
     <div class="ledg-sub">Then I let each agent see the whole load as well: where it was, how it moved, and where every other agent was pulling. The same colony got the load out {load['solved']} times in {load['n']}. It pushed the load into a dead end, and there most agents held still, each waiting for somebody else to move it.</div>
+    <div class="ledg-sub"><b>Then the twist.</b> I gave the agents that felt only their grip the same instructions in other words, with every fact kept. They stalled too, {rw['grip']['solved']} times in {rw['grip']['n']}. What decided the outcome was how often the agents pulled, not how much they could see.</div>
   </div>
 </div></section>""")
 
@@ -237,11 +242,11 @@ __REALS__
   <p>An ant cannot see the load it carries. An AI agent can be shown it. So I gave each agent more to go on and changed nothing else. In one setting each agent also saw the whole load: where it was, which way it pointed and moved, and where every other agent held it and pulled. In another, each agent saw the whole room, the walls as well as the load.</p>
   {anim("load-stuck", "Replay: AI agents that see the whole load", "Thirty AI agents that see the whole load push it into the dead end and hold still there.")}
   {tally([("AI, feeling its grip", grip["runs"], "from Exhibit B"), ("AI, seeing the load", load["runs"], "Claude Haiku 5.5"), ("AI, seeing the room", board["runs"], "Claude Haiku 5.5")])}
-  <p><b>More to see made the team worse.</b> Seeing the whole load, the colony got it out {load['solved']} times in {load['n']}. That is worse than the ants' habits, a gap luck would give {chance(t['rule_vs_load'])}, and no better than chance. Seeing the walls too, it got out {in_words(board['solved'])} time in {board['n']}.</p>
+  <p><b>Under these instructions, more to see made the team worse.</b> Seeing the whole load, the colony got it out {load['solved']} times in {load['n']}. That is worse than the ants' habits, a gap luck would give {chance(t['rule_vs_load'])}, and no better than chance. Seeing the walls too, it got out {in_words(board['solved'])} time in {board['n']}.</p>
   <p>The record shows what went wrong. These colonies pushed the load into the dead end, a pocket beside the first slit that the T can enter but not pass through. Once it was there, the agents held still. In the dead end they chose to hold on {c['dead_end_hold']:,} times in {c['dead_end_answers']:,}, and their reasons say why.</p>
   <blockquote class="say"><p>"{QUOTE}"</p>
     <footer>Claude Haiku 5.5 · an agent seeing the whole load, in the dead end</footer></blockquote>
-  <p>Every agent waited for another agent to move first, and for long stretches none did.</p>
+  <p>Every agent waited for another agent to move first, and for long stretches none did. As <a href="#p8b">Exhibit G</a> shows, it was the holding that stalled them, and seeing the load was only one of the things that made them hold.</p>
   <p class="foot">The colonies that did not solve were stopped by their spending limits, $1.00 for a colony seeing the load and $1.40 for one seeing the room, after {caps[0]} to {caps[-1]} turns, so some might have got out with more time. To be fair to them I also judged every colony at turn {t['judged_at']}, before any limit stopped one, and the comparison comes out the same.</p>
 </div></section>""")
 
@@ -293,14 +298,26 @@ __REALS__
   <p class="foot">Before the counted runs I made single trials with Claude Sonnet 5.5, thinking off, one in each setting. Feeling its grip it got out in {f['sonnet'][4]['turns']} turns, and seeing the whole load in {f['sonnet'][5]['turns']}. Seeing the whole room it was still in the dead end when I stopped it after {f['sonnet'][6]['turns']} turns and {money(f['sonnet'][6]['spent'])}. The record page lists them.</p>
 </div></section>""")
 
+    out.append(f"""<section class="panel" id="p8b"><div class="inner">
+  {cap("Exhibit G:", "the same instructions, in other words", f"Claude Haiku 5.5, thinking off · {rw['grip']['n'] + rw['load']['n']} runs and {rb['probe_calls']:,} single questions · {money(rw_spent + rb['probe_spent'])}")}
+  <p>Exhibit C seems to say that seeing more made the agents worse. Before believing that, I tested it three ways.</p>
+  <p>First, single questions. I took real moments from the runs and asked Haiku what it would do, changing one thing at a time. Shown a description of the whole load, an agent held on in {round(rb['load_minus_grip'] * 100)} more answers out of every 100 than when it felt only its grip. Shown the load as it stood at some other moment of the run, which told it nothing true, it held on in {round(rb['scrambled_minus_grip'] * 100)} more. With the instructions reworded, every fact kept, the gap between seeing and feeling shrank to about {round(max(rb['reworded_gaps']) * 100)} in 100.</p>
+  <p>Second, whole colonies with the instructions reworded the same way.</p>
+  {tally([("AI, feeling its grip", grip["runs"], "original wording"), ("AI, feeling its grip", rw["grip"]["runs"], "reworded"), ("AI, seeing the load", rw["load"]["runs"], "reworded")])}
+  <p><b>Reworded, the agents that felt only their grip stalled too.</b> They got the load out {rw['grip']['solved']} times in {rw['grip']['n']}, against {grip['solved']} of {grip['n']} under the original wording. They held on in {round(hs['grip_reworded'] * 100)} of every 100 answers instead of {round(hs['grip'] * 100)}, and sat in the dead end until their money ran out. Agents seeing the load, reworded, got out {rw['load']['solved']} times in {rw['load']['n']}, holding in {round(hs['load_reworded'] * 100)} of every 100.</p>
+  <p>Third, no AI at all. I made the rule agents of Exhibit A hold on more often and changed nothing else. Holding in about {round(rb['held']['hold_share'] * 100)} of every 100 turns, they got the load out by turn {t['judged_at']} in {rb['held']['solved_by_620s']} of {rb['held']['n']} runs, against {rb['rule']['solved_by_620s']} of {rb['rule']['n']} for the unchanged rule agents.</p>
+  <p><b>So what decided the outcome was how often the agents pulled, not how much they could see.</b> Under one wording, agents feeling their grip pulled often enough to carry the load out. Anything that made them hold more, a view of the load, a view of the wrong moment, or the same instructions in other words, left the team waiting in the dead end.</p>
+  <p class="foot">Three reworded colonies a setting, under rules written before they ran. The reworded colonies feeling their grip ran out of money at turns {grip_caps[0]} to {grip_caps[-1]}, after the turn-{t['judged_at']} judgement, so whether they would have got out by turn 900 is not known. The rule agents were run 50 or 100 times a setting in the simulation alone, at no cost.</p>
+</div></section>""")
+
     out.append(f"""<section class="panel" id="p9"><div class="inner">
   <span class="eyebrow">What this says about Marcus</span>
-  <h2>The board coordinated them, and what they saw decided the rest</h2>
+  <h2>The board coordinated them, and small changes decided whether they pulled</h2>
   <div class="rules">
     <div class="rule"><span class="n">1</span><span><b>A shared board was enough to coordinate thirty AI agents on a physical task.</b>
-      <small>They never exchanged a message. Feeling only their grip through the board, they got the load out in every run, at least as well as agents following the real ants' habits.</small></span></div>
-    <div class="rule"><span class="n">2</span><span><b>What each agent can see decides what the team does.</b>
-      <small>Same model, same board, same puzzle. Feeling its grip, the colony got out {grip['solved']} times in {grip['n']}. Seeing the whole load, {load['solved']} times in {load['n']}. More information is not better by default. It depends on the work.</small></span></div>
+      <small>They never exchanged a message. Feeling only their grip through the board, under one wording of their instructions, they got the load out in every run, at least as well as agents following the real ants' habits.</small></span></div>
+    <div class="rule"><span class="n">2</span><span><b>Small changes in what each agent is told can decide what the team does.</b>
+      <small>Same model, same board, same puzzle. Under one wording, agents feeling their grip got out {grip['solved']} times in {grip['n']}. Shown the load, they got out {load['solved']} times in {load['n']}. Given the same instructions in other words, {rw['grip']['solved']} times in {rw['grip']['n']}. Each change made the agents hold on more, and a team that holds too much stalls.</small></span></div>
     <div class="rule"><span class="n">3</span><span><b>A team can stall while every member acts sensibly.</b>
       <small>Each agent's choice to hold and wait was reasonable on its own. Thirty such choices left the load where it was. Nobody was in charge, and nobody broke the tie.</small></span></div>
     <div class="rule"><span class="n">4</span><span><b>A stronger model was not the fix.</b>
@@ -308,7 +325,7 @@ __REALS__
     <div class="rule"><span class="n">5</span><span><b>The board said why.</b>
       <small>Every decision was a line on the board with its reason beside it. I did not have to guess what thirty agents were thinking when they stopped.</small></span></div>
   </div>
-  <p>If you run AI agents as a team, test what each one can see. A view that makes each agent more careful can leave the whole team waiting.</p>
+  <p>If you run AI agents as a team, test what each one is told and what it can see, and test the wording, not only the facts. A change that makes each agent more careful can leave the whole team waiting.</p>
 </div></section>""")
 
     large_line = ""
@@ -319,9 +336,9 @@ __REALS__
   <span class="eyebrow">What this does not show</span>
   <h2>The limits, plainly</h2>
   <p><b>It is a simulation.</b> The room, the load and the physics are rebuilt from the paper's model, not filmed. My version of the puzzle is easier than the paper's, for reasons I have not yet found, so its rule agents solve it more often than the paper's ants would.</p>
-  <p><b>Five runs a setting finds only large differences.</b> The chances quoted on this page are not corrected for making several comparisons. The thinking runs and the Sonnet runs were made once each.</p>
+  <p><b>Five runs a setting, or three, finds only large differences.</b> The chances quoted on this page are not corrected for making several comparisons. The thinking runs and the Sonnet runs were made once each.</p>
   <p><b>Money stopped the runs that did not solve.</b> Each colony had a spending limit, and the colonies that could see more spent theirs before turn 900. Judged at turn {t['judged_at']}, before any limit stopped a run, the comparisons come out the same.</p>
-  <p><b>It is one set of instructions.</b> Different wording could change every AI result on this page.</p>
+  <p><b>The AI results hold for one wording.</b> The same instructions in other words turned {grip['solved']} of {grip['n']} into {rw['grip']['solved']} of {rw['grip']['n']} for agents feeling their grip (Exhibit G). Other wordings could change the other results too.</p>
 {large_line}  <div class="cta">
     <div class="links">
       <a class="plink go" href="record.html">The record: every run and its cost →</a>

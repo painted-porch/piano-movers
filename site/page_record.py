@@ -138,6 +138,7 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
         return f"Check: {who}{size}{view}"
 
     n_runs = (sum(f[k]["n"] for k in ("rule", "chance", "grip", "load", "board", "dice", "hold")) + len(f["think"])
+              + sum(v["n"] for v in f["reworded"].values())
               + len(f["sonnet"]) + len(f["checks"]) + (1 if f["large"] else 0))
     questions = f["probe"]["calls"] + sum(q["calls"] for q in f["costs"]["questions"][:2])
     probe_rows = [[r["brain"], str(r["answers"]), str(r["draws_out"]), str(r["no_difference"]), str(r["pushes_in"])]
@@ -148,6 +149,8 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
          money(sum(f[k]["spent"] for k in ("grip", "load", "board")))],
         ["Twelve mixed colonies, Claude Haiku 5.5 and three rule agents", money(f["dice"]["spent"] + f["hold"]["spent"])],
         ["Three colonies, Claude Haiku 5.5, thinking at high effort", money(sum(r["spent"] for r in f["think"].values()))],
+        ["Six colonies, Claude Haiku 5.5, the instructions reworded",
+         money(sum(v["spent"] for v in f["reworded"].values()))],
         ["Short checks before the batches", money(sum(r["spent"] for r in f["checks"]))],
     ] + [[q["what"], money(q["usd"])] for q in f["costs"]["questions"]]
     large = f["large"]
@@ -182,6 +185,10 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
         _section("Thinking at high effort", "3 single runs · 9 Dec 2026 · Claude Haiku 5.5",
                  f"<p>Single runs, seed 1, with a limit of $5 feeling the grip and $10 seeing the whole load{' or the whole room' if 'board' in f['think'] else ''}, and room for 16,000 tokens of answer.</p>"
                  + _runs(list(f["think"].values()), lambda r: f"{SEES[r['config']['vision']].capitalize()}, thinking high")),
+        _section("The same instructions, in other words", f"{sum(v['n'] for v in f['reworded'].values())} runs and {f['robust']['probe_calls']:,} questions · 11 Dec 2026 · Claude Haiku 5.5",
+                 f"<p>Made after the page was first published, to test whether its claim that seeing more made the agents worse would survive. The single questions took 120 real moments, half in the start chamber and half in the dead end, and asked each three times in each version: feeling the grip, seeing the load, seeing the room, a view from a different moment, two rewordings of the instructions and one without the goal. Shown the load, Haiku held in {round(f['robust']['load_minus_grip'] * 100)} more answers in 100 than feeling its grip; shown a view from another moment, {round(f['robust']['scrambled_minus_grip'] * 100)} more; reworded, the gap fell to {round(f['robust']['reworded_gaps'][0] * 100)} and {round(f['robust']['reworded_gaps'][1] * 100)}. The colonies below use the second rewording, three seeds a setting, with spending limits of $0.60 feeling the grip, as for the counted colonies, and $1.50 seeing the load, against $1.00 for the counted ones. The rule written before they ran, that reworded colonies feeling their grip would get out in at least 2 of 3, failed.</p>"
+                 + _runs(f["reworded"]["grip"]["runs"] + f["reworded"]["load"]["runs"],
+                         lambda r: f"{SEES[r['config']['vision']].capitalize()}, reworded, seed {r['config']['seed']}")),
         _section("Trials with Claude Sonnet 5.5", "7 runs · 8 and 9 Dec 2026",
                  "<p>Single runs made to find faults before the counted batches. The first, with Sonnet's thinking on, spent most of its time in the dead end and was stopped by hand. Three more with thinking on were stopped within minutes because answers were being cut off. The last three ran with thinking off.</p>"
                  + _runs(f["sonnet"], sonnet)),
@@ -233,6 +240,7 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
 
   <h2>What went wrong, and what I got wrong</h2>
   <ul>
+    <li id="correction"><b>The page first claimed more than the runs showed.</b> Published on 9 December 2026, it said that seeing more made the agents worse and that what each agent can see decides what the team does. Tests made on 11 December showed that the same instructions in other words stalled agents feeling only their grip as well, {f['reworded']['grip']['solved']} times in {f['reworded']['grip']['n']}. The story was corrected the same day to the narrower claim: under one wording, agents feeling their grip pulled often enough to get out, and whatever made them hold more stalled the team.</li>
     <li><b>The first three trials cut their own answers off.</b> With Sonnet's thinking on and room for only 1,024 tokens, answers in the wider settings ran out before the action. The runs were stopped within minutes, and every later run had room for 4,096 tokens or more.</li>
     <li><b>Two trials ran on in the dead end.</b> The first trial and the Sonnet colony seeing the whole room sat in the dead end for most of their runs before I stopped them by hand. Together they cost {money(sum(r["spent"] for r in f["sonnet"] if r["outcome"].startswith("stopped by hand")))}, the largest cost on this page.</li>
     <li><b>The first scoring of the stuck moments used the wrong test.</b> It counted a pull as good when it pointed at the first opening. From the dead end the way out starts by drawing the T back, so every answer was scored again in the simulation, and that second scoring is the one shown.</li>
