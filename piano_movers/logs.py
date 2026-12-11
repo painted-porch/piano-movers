@@ -1,10 +1,12 @@
 """
 Move a run's kernel logs out of the kernel checkout, so the next run does not read them.
 
-The pinned kernel writes its conversation logs into ``<checkout>/logs/`` and
-re-reads every one of them on every read of the marks (marcus #1028); logs left
-by one run would slow the next. After each run they are moved into the run's
-own folder, where they also stay with the run's record.
+A kernel older than release 0.4.0 writes its conversation logs into
+``<checkout>/logs/`` and re-reads every one of them on every read of the marks
+(marcus #1028); logs left by one run would slow the next. After each run they
+are moved into the run's own folder, where they also stay with the run's
+record. The release this repository runs against, 0.4.2, writes them into the
+run's data directory instead, and then there is nothing here to move.
 """
 
 from __future__ import annotations

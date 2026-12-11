@@ -73,12 +73,12 @@ Check the rebuilt puzzle against the paper (free, no Marcus):
 .venv/bin/python scripts/step1_scoring_check.py runs/step1
 ```
 
-A colony run needs a checkout of Marcus and a Python environment that can run its server.
+A colony run needs a checkout of Marcus at release `v0.4.2` (kernel contract 2.2.4, [`docs/architecture/kernel-contract.md`](https://github.com/painted-porch/marcus/blob/v0.4.2/docs/architecture/kernel-contract.md)), the release this repository runs against, and a Python environment that can run its server.
 Rule ants cost nothing:
 
 ```bash
 .venv/bin/python scripts/step7_ai_run.py runs/rule-seed1 --brain rule --seed 1 --max-turns 900 \
-  --checkout <path to a Marcus checkout> --server-python <python that runs Marcus>
+  --checkout <a Marcus checkout at v0.4.2> --server-python <python that runs Marcus>
 ```
 
 AI ants call Claude through the Anthropic API, read the key from `CLAUDE_API_KEY`, and stop at the dollar limit given by `--cap-usd`.
@@ -87,11 +87,14 @@ The script removes every other `*_API_KEY` variable before it starts Marcus, so 
 ```bash
 CLAUDE_API_KEY=... .venv/bin/python scripts/step7_ai_run.py runs/haiku-grip-seed1 --brain model \
   --model claude-haiku-5-5 --thinking disabled --vision grip --seed 1 --cap-usd 1 --max-turns 900 \
-  --checkout <path to a Marcus checkout> --server-python <python that runs Marcus>
+  --checkout <a Marcus checkout at v0.4.2> --server-python <python that runs Marcus>
 ```
 
 Each run writes its settings, every turn, every board call and, for AI ants, every model call with its cost into the run folder.
-Start each run on its own Marcus checkout: Marcus reads back every mark on the board each time an agent asks ([issue #1028](https://github.com/painted-porch/marcus/issues/1028)), so a reused board slows every turn.
+The rule-ant run above passed against `v0.4.2` on 2026-12-11: the load was through at turn 200 after 750 decisions, exactly as on the earlier kernel, and Marcus made no model calls.
+The runs published on the site were served by an earlier Marcus commit, named beside each replay.
+That kernel wrote its logs into its own checkout and read all of them back on every read of the marks ([issue #1028](https://github.com/painted-porch/marcus/issues/1028)), so each run needed a Marcus checkout of its own.
+Release `v0.4.2` writes its logs into the run's own `data/` folder and no longer reads them back, so runs can share one checkout.
 
 ## Licence
 
