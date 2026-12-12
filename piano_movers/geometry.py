@@ -1,5 +1,5 @@
 """
-The puzzle board and the T-shaped load of Dreyer et al. (PNAS 2025), as plain geometry.
+The puzzle board and the T-shaped load of Dreyer et al. (PNAS, December 2024), as plain geometry.
 
 Every length comes from the paper's Supplementary Tables S1 (experiments) and
 S2 (simulations). Names follow Supplementary Fig. S1a:
