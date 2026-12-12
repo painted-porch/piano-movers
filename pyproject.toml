@@ -1,7 +1,7 @@
 [project]
 name = "piano-movers"
 version = "0.1.0"
-description = "A rebuild of the ant and human piano-movers puzzle of Dreyer et al. (PNAS 2025)"
+description = "A rebuild of the ant and human piano-movers puzzle of Dreyer et al. (PNAS, December 2024)"
 requires-python = ">=3.11"
 dependencies = ["numpy", "scipy", "matplotlib", "box2d"]
 
