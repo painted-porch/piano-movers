@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from piano_movers.model_ants import BudgetSpent, ModelAnts
+from piano_movers.model_ants import MEMORY_HEADING, BudgetSpent, ModelAnts
 from piano_movers.world import Action, GripSense
 
 pytestmark = pytest.mark.unit
@@ -191,3 +191,69 @@ class TestThinkingHigh:
         with pytest.raises(ValueError):
             ModelAnts(FakeClient("x"), model="m", price=(1.0, 1.0), max_tokens=1, cap_usd=1.0,
                       record=tmp_path / "c.jsonl", thinking="hihg")
+
+
+class RecordingClient(FakeClient):
+    """A fake client that keeps every message it was sent."""
+
+    def __init__(self, text: str) -> None:
+        super().__init__(text)
+        self.sent: list[str] = []
+
+    def create(self, **request: object) -> SimpleNamespace:
+        messages = request["messages"]
+        assert isinstance(messages, list)
+        self.sent.append(str(messages[0]["content"]))
+        return super().create()
+
+
+class TestMemory:
+    """Test suite for an agent's memory of its own last seconds."""
+
+    @staticmethod
+    def brain(tmp_path: Path, seconds: int) -> tuple[ModelAnts, RecordingClient]:
+        """Return model ants with the given memory and the client that records what they were sent."""
+        client = RecordingClient("I pull.\nACTION: PULL 10")
+        return ModelAnts(client, model="m", price=(0.1, 0.5), max_tokens=64, cap_usd=1.0,
+                         record=tmp_path / "calls.jsonl", memory_seconds=seconds), client
+
+    def test_without_memory_the_message_is_the_turn_message(self, tmp_path: Path) -> None:
+        """The default is the counted runs' agent: each call is the present second alone."""
+        ants_, client = self.brain(tmp_path, 0)
+        ants_.decide_batch([("a", SENSE)])
+        ants_.decide_batch([("a", SENSE)])
+
+        assert MEMORY_HEADING not in client.sent[1]
+
+    def test_the_second_call_remembers_the_first(self, tmp_path: Path) -> None:
+        """One second later the agent is shown what it felt and what it answered."""
+        ants_, client = self.brain(tmp_path, 10)
+        ants_.decide_batch([("a", SENSE)])
+        ants_.decide_batch([("a", SENSE)])
+
+        assert ("1 second ago you were told:" in client.sent[1]) and ("You answered: I pull." in client.sent[1])
+
+    def test_an_agent_remembers_only_itself(self, tmp_path: Path) -> None:
+        """An agent asked for the first time remembers nothing, whatever the others did."""
+        ants_, client = self.brain(tmp_path, 10)
+        ants_.decide_batch([("a", SENSE)])
+        ants_.decide_batch([("b", SENSE)])
+
+        assert MEMORY_HEADING not in client.sent[1]
+
+    def test_memories_older_than_the_window_are_forgotten(self, tmp_path: Path) -> None:
+        """With a 2-second memory, the fourth second remembers the second and third only."""
+        ants_, client = self.brain(tmp_path, 2)
+        for _ in range(4):
+            ants_.decide_batch([("a", SENSE)])
+
+        assert (client.sent[3].count("you were told:"), "3 seconds ago" in client.sent[3]) == (2, False)
+
+    def test_the_call_record_keeps_the_whole_message(self, tmp_path: Path) -> None:
+        """The record holds exactly what the agent was sent, memory included."""
+        ants_, client = self.brain(tmp_path, 10)
+        ants_.decide_batch([("a", SENSE)])
+        ants_.decide_batch([("a", SENSE)])
+        rows = [json.loads(line) for line in (tmp_path / "calls.jsonl").read_text().splitlines()]
+
+        assert rows[1]["prompt"] == client.sent[1]

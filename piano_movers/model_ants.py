@@ -64,6 +64,9 @@ def thinking_off(model: str) -> dict[str, str]:
 COLONY_WORDINGS = ("original", "reworded-a", "reworded-b")
 """Instruction wordings a colony can run with; goal-free is left out because it also changes board messages."""
 
+MEMORY_HEADING = "What you remember from the last seconds, oldest first:"
+"""The heading of an agent's memory in its message (see :class:`ModelAnts`)."""
+
 THINKING = ("default", "disabled", "high")
 """The thinking settings a run can ask for (see :class:`ModelAnts`)."""
 
@@ -98,10 +101,16 @@ class ModelAnts:
         setting :func:`thinking_off` names for the model; ``"high"`` leaves
         adaptive thinking on (Haiku 5.5's default) and asks for high effort
         (``output_config={"effort": "high"}``).
+    memory_seconds : int
+        How many of its own last seconds an agent is shown, each with what it
+        was told and what it answered; 0, the default and the counted runs'
+        setting, shows none. The memory is kept for each agent alone and never
+        goes on the board.
     """
 
     def __init__(self, client: Any, model: str, price: tuple[float, float], max_tokens: int, cap_usd: float,
-                 record: Path, vision: str = "grip", thinking: str = "default", wording: str = "original") -> None:
+                 record: Path, vision: str = "grip", thinking: str = "default", wording: str = "original",
+                 memory_seconds: int = 0) -> None:
         if thinking not in THINKING:
             raise ValueError(f"thinking must be one of {THINKING}, not {thinking!r}")
         self.thinking = thinking
@@ -114,6 +123,10 @@ class ModelAnts:
         self.spent = 0.0
         self.calls = 0
         self.turn = 0
+        if memory_seconds < 0:
+            raise ValueError("memory_seconds must be 0 or more")
+        self.memory_seconds = memory_seconds
+        self.memories: dict[str, list[tuple[int, str, str]]] = {}
         self._lock = threading.Lock()
 
     def worst(self, prompt: str) -> float:
@@ -130,12 +143,43 @@ class ModelAnts:
             When the turn's worst case would pass the cap; no call is made.
         """
         self.turn += 1
-        prompts = [turn_prompt(sense) for _, sense in asks]
+        prompts = [self.message(agent, turn_prompt(sense)) for agent, sense in asks]
         reserve = sum(self.worst(p) for p in prompts)
         if self.spent + reserve > self.cap_usd:
             raise BudgetSpent(f"${self.spent:.4f} spent; the next {len(asks)} calls could cost ${reserve:.4f}")
         with ThreadPoolExecutor(max_workers=max(1, len(asks))) as pool:
             return list(pool.map(self._ask, asks, prompts))
+
+    def message(self, agent: str, now: str) -> str:
+        """
+        Return what an agent is sent this second: its memory, if any, then the present.
+
+        Parameters
+        ----------
+        agent : str
+            The agent.
+        now : str
+            The turn message for this second.
+
+        Returns
+        -------
+        str
+            ``now`` alone without memory, or with nothing yet remembered.
+        """
+        kept = [m for m in self.memories.get(agent, []) if self.turn - m[0] <= self.memory_seconds]
+        self.memories[agent] = kept
+        if not kept:
+            return now
+        past = "\n\n".join(f"{self.turn - t} second{'s' if self.turn - t != 1 else ''} ago you were told:\n{told}\n"
+                             f"You answered: {answer}" for t, told, answer in kept)
+        return f"{MEMORY_HEADING}\n\n{past}\n\nNow, this second:\n{now}"
+
+    def _remember(self, agent: str, now: str, answer: str) -> None:
+        """Keep this second's turn message and answer for the agent's later seconds."""
+        if self.memory_seconds <= 0:
+            return
+        with self._lock:
+            self.memories.setdefault(agent, []).append((self.turn, now, answer or "(no answer)"))
 
     def _ask(self, ask: tuple[str, GripSense], prompt: str) -> Action | None:
         """Ask one agent; record the call; return its action or ``None``."""
@@ -157,6 +201,7 @@ class ModelAnts:
                 self.calls += 1
             row.update(ok=False, error=str(error), usd=self.worst(prompt))
             self._write(row)
+            self._remember(agent, turn_prompt(sense), "")
             return None
         text = "".join(str(getattr(b, "text", "")) for b in reply.content if getattr(b, "type", "") == "text")
         tin, tout = int(reply.usage.input_tokens), int(reply.usage.output_tokens)
@@ -170,6 +215,7 @@ class ModelAnts:
                    input_tokens=tin, output_tokens=tout, usd=usd, stop_reason=getattr(reply, "stop_reason", None),
                    ms=round((time.perf_counter() - begun) * 1000, 1))
         self._write(row)
+        self._remember(agent, turn_prompt(sense), text.strip())
         return action
 
     def _write(self, row: dict[str, Any]) -> None:

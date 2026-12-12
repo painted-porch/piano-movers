@@ -70,6 +70,8 @@ def main() -> int:
     parser.add_argument("--wording", choices=COLONY_WORDINGS, default="original",
                         help="the instructions' wording: the step 7 original or a paraphrase of it (robustness C2)")
     parser.add_argument("--max-tokens", type=int, default=1024)
+    parser.add_argument("--memory-seconds", type=int, default=0,
+                        help="each model agent is shown its own last N seconds: what it was told and answered")
     parser.add_argument("--thinking", choices=THINKING, default="default",
                         help="default: as shipped; disabled: answer without thinking; high: adaptive thinking at high effort")
     parser.add_argument("--model", choices=sorted(MODELS), default="claude-sonnet-5-5")
@@ -96,7 +98,7 @@ def main() -> int:
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
               "checkout": str(args.checkout), "vision": args.vision,
               "rule_ants": args.rule_ants, "rule_kind": args.rule_kind if args.rule_ants else None,
-              "wording": args.wording,
+              "wording": args.wording, "memory_seconds": args.memory_seconds,
               "instructions_sha256": hashlib.sha256(
                   (system_prompt(args.vision) if args.wording == "original" else instructions(args.vision, args.wording))
                   .encode()).hexdigest()}
@@ -150,7 +152,7 @@ def main() -> int:
                 raise SystemExit("CLAUDE_API_KEY is not set")
             ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), args.model, MODELS[args.model],
                              args.max_tokens, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision,
-                             thinking=args.thinking, wording=args.wording)
+                             thinking=args.thinking, wording=args.wording, memory_seconds=args.memory_seconds)
             asked = ants.decide_batch
             batch = mixed_batch(asked, rule_set, rule if args.rule_kind == "dice" else no_pull(rule)) if rule_set else asked
         runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch,
