@@ -1,5 +1,5 @@
 """
-The ant model of Dreyer et al. (PNAS 2025), Supplementary Note 1, rebuilt from its text.
+The ant model of Dreyer et al. (PNAS, December 2024), Supplementary Note 1, rebuilt from its text.
 
 Ants hold the load at fixed sites spaced about 3 mm apart around its outline.
 Each holder is in one of three roles:

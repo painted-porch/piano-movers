@@ -1,5 +1,5 @@
 """
-Score a load pose the way Dreyer et al. (PNAS 2025) score it.
+Score a load pose the way Dreyer et al. (PNAS, December 2024) score it.
 
 - :func:`state` names the part of the puzzle a pose is in (Supplementary
   Table S3): a (start chamber), b (dead end, short crossbar through the first
