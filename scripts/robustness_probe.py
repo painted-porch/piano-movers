@@ -171,7 +171,7 @@ def ask_all(out: Path, questions: list[dict[str, Any]], by_id: dict[int, dict[st
     del key_value
     budget = Budget(stop_usd, spent_so_far(out))
     lock = threading.Lock()
-    state = {"asked": 0, "refused": 0, "stopped": None}
+    state: dict[str, Any] = {"asked": 0, "refused": 0, "stopped": None}
 
     def one(q: dict[str, Any]) -> None:
         if state["stopped"]:
