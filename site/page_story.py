@@ -179,7 +179,7 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
   <span class="eyebrow">An experiment, with every run on the record</span>
   <h1>{HEADLINE[0]} <span class="grad">{HEADLINE[1]}</span></h1>
   <p class="standfirst">Marcus is open-source software for running AI agents as a team. The agents never message each other. They share one board, take their work from it, and write down what they did. This page puts that to a test that ants pass every day: carrying something too big for any one of them through a gap it barely fits.</p>
-  <p class="byline">By Lawrence Gray, PhD, Gray Labs, who built Marcus. The puzzle, and the films of real ants and people on this page, come from a 2025 study by Ofer Feinerman's lab at the Weizmann Institute of Science, published in <i>PNAS</i>. Its authors took no part in this work, and nothing here implies their endorsement. Every run on this page left a record, and <a href="record.html">the record page</a> lists each one with what it cost.</p>
+  <p class="byline">By Lawrence Gray, PhD, Gray Labs, who built Marcus. The puzzle, and the films of real ants and people on this page, come from a study by Ofer Feinerman's lab at the Weizmann Institute of Science, published in <i>PNAS</i> in December 2024. Its authors took no part in this work, and nothing here implies their endorsement. Every run on this page left a record, and <a href="record.html">the record page</a> lists each one with what it cost.</p>
   <p class="byline"><b>Corrected 11 December 2026.</b> This page first said that seeing more made the agents worse. Further tests showed that the outcome turned on how often the agents pulled, which the wording of their instructions changed as much as what they saw. <a href="#p8b">Exhibit G</a> has the tests, and <a href="record.html#correction">the record</a> says what changed.</p>
   <div class="problem">
     <span class="ledg-tag">Thirty AI agents · one T-shaped load · two narrow openings</span>
@@ -193,13 +193,13 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
     out.append("""<section class="panel" id="p1"><div class="inner">
   <span class="eyebrow">The real experiment</span>
   <h2>Ants and people, carrying the same T through the same slits</h2>
-  <p>In 2025 Ofer Feinerman's lab gave ants and people the same puzzle. It is a version of the piano movers' problem, the old question of how to get a big, awkward object through a narrow door. A T-shaped load starts in a room. Between it and the way out stand two walls, each with one slit, and the T fits through a slit only when it is turned the right way.</p>
+  <p>In a study published in December 2024, Ofer Feinerman's lab gave ants and people the same puzzle. It is a version of the piano movers' problem, the old question of how to get a big, awkward object through a narrow door. A T-shaped load starts in a room. Between it and the way out stand two walls, each with one slit, and the T fits through a slit only when it is turned the right way.</p>
   <p>Groups of ants got better at it the larger they were. People did not. A group of people who were not allowed to speak or gesture did 32% worse than one person alone, by the authors' measure, and the authors call that silent group the fair comparison to ants, because both have to go by feeling the load move.</p>
   <p>The authors also wrote down a model of a single ant, with two habits. An ant that has just grabbed the load knows the way out for about 11 seconds. After that, an ant that feels the load move tends to pull the same way. A group of simulated ants with those two habits solves the puzzle.</p>
   <div class="reals">
 __REALS__
   </div>
-  <p class="credit">Videos: Ofer Feinerman's lab, Weizmann Institute of Science, shown from the lab's own YouTube channel. From T. Dreyer, A. Haluts, A. Korman, N. Gov, E. Fonio and O. Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", <i>PNAS</i> 122(1), e2414274121 (2025), <a href="https://doi.org/10.1073/pnas.2414274121" target="_blank" rel="noopener">doi.org/10.1073/pnas.2414274121 ↗</a>. They are the authors' work, not ours.</p>
+  <p class="credit">Videos: Ofer Feinerman's lab, Weizmann Institute of Science, shown from the lab's own YouTube channel. From T. Dreyer, A. Haluts, A. Korman, N. Gov, E. Fonio and O. Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", <i>PNAS</i> 122(1), e2414274121 (2024), <a href="https://doi.org/10.1073/pnas.2414274121" target="_blank" rel="noopener">doi.org/10.1073/pnas.2414274121 ↗</a>. They are the authors' work, not ours.</p>
 </div></section>""")
 
     out.append("""<section class="panel" id="p2"><div class="inner">

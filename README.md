@@ -7,7 +7,7 @@ The results, with replays of real runs, are at [marcus-ai.dev/piano-movers](http
 
 ## Where the puzzle comes from
 
-The puzzle is from Dreyer, Haluts, Korman, Gov, Fonio and Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", *PNAS* 122(1) e2414274121 (2025), from Ofer Feinerman's lab at the Weizmann Institute of Science.
+The puzzle is from Dreyer, Haluts, Korman, Gov, Fonio and Feinerman, "Comparing cooperative geometric puzzle solving in ants versus humans", *PNAS* 122(1) e2414274121 (2024), from Ofer Feinerman's lab at the Weizmann Institute of Science.
 They had ants and people move a T-shaped load through two narrow openings between three rooms.
 Every length and parameter here comes from the paper and its supplementary appendix.
 No code is copied from the authors' repository, which has no licence, and none of the lab's films or figures are copied here; the pages embed the lab's own films where they are published.
