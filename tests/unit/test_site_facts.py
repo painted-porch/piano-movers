@@ -139,3 +139,10 @@ def test_front_page_card_closes_every_div_it_opens() -> None:
     card = (Path(__file__).resolve().parents[2] / "site" / "front-page-card.html").read_text()
 
     assert card.count("<div") == card.count("</div>")
+
+
+def test_stalls_counts_the_runs_that_did_not_get_out() -> None:
+    """A group that got out 0 times in 3 stalled in all 3, and one that got out once in 5 stalled in 4."""
+    from page_story import stalls
+
+    assert (stalls({"solved": 0, "n": 3}), stalls({"solved": 1, "n": 5})) == ("in all 3 runs", "in 4 runs of 5")

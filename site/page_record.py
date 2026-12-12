@@ -6,7 +6,7 @@ from __future__ import annotations
 
 from typing import Any
 
-from page_story import money
+from page_story import money, stalls
 
 #: List prices per million tokens (input, output), as charged in the run records (``piano_movers.model_ants.MODELS``).
 PRICES = (("Claude Haiku 5.5", "$0.10", "$0.50"), ("Claude Sonnet 5.5", "$2", "$10"),
@@ -240,7 +240,7 @@ def render(f: dict[str, Any], fonts: str, draft: str) -> str:
 
   <h2>What went wrong, and what I got wrong</h2>
   <ul>
-    <li id="correction"><b>The page first claimed more than the runs showed.</b> Published on 9 December 2026, it said that seeing more made the agents worse and that what each agent can see decides what the team does. Tests made on 11 December showed that the same instructions in other words stalled agents feeling only their grip as well, {f['reworded']['grip']['solved']} times in {f['reworded']['grip']['n']}. The story was corrected the same day to the narrower claim: under one wording, agents feeling their grip pulled often enough to get out, and whatever made them hold more stalled the team.</li>
+    <li id="correction"><b>The page first claimed more than the runs showed.</b> Published on 9 December 2026, it said that seeing more made the agents worse and that what each agent can see decides what the team does. Tests made on 11 December showed that the same instructions in other words stalled agents feeling only their grip as well, {stalls(f['reworded']['grip'])}. The story was corrected the same day to the narrower claim: under one wording, agents feeling their grip pulled often enough to get out, and whatever made them hold more stalled the team.</li>
     <li><b>The first three trials cut their own answers off.</b> With Sonnet's thinking on and room for only 1,024 tokens, answers in the wider settings ran out before the action. The runs were stopped within minutes, and every later run had room for 4,096 tokens or more.</li>
     <li><b>Two trials ran on in the dead end.</b> The first trial and the Sonnet colony seeing the whole room sat in the dead end for most of their runs before I stopped them by hand. Together they cost {money(sum(r["spent"] for r in f["sonnet"] if r["outcome"].startswith("stopped by hand")))}, the largest cost on this page.</li>
     <li><b>The first scoring of the stuck moments used the wrong test.</b> It counted a pull as good when it pointed at the first opening. From the dead end the way out starts by drawing the T back, so every answer was scored again in the simulation, and that second scoring is the one shown.</li>

@@ -36,6 +36,24 @@ def chance(p: float) -> str:
     return f"about 1 time in {round(1 / p):,}"
 
 
+def stalls(group: dict[str, Any]) -> str:
+    """
+    Say in how many runs a group stalled, that is, did not get the load out.
+
+    Parameters
+    ----------
+    group : dict[str, Any]
+        A group's ``solved`` and ``n``.
+
+    Returns
+    -------
+    str
+        For example "in all 3 runs" or "in 4 runs of 5".
+    """
+    stalled, n = group["n"] - group["solved"], group["n"]
+    return f"in all {n} runs" if stalled == n else f"in {stalled} runs of {n}"
+
+
 def money(usd: float) -> str:
     """Dollars to the cent."""
     return f"${usd:,.2f}"
@@ -186,7 +204,7 @@ def panels(f: dict[str, Any], replays: dict[str, dict[str, str]]) -> str:
     <div class="ledg-sub"><b>Picture thirty movers and one awkward piece of furniture.</b> The load is shaped like a T, and it has to pass through two narrow openings, one in each of two walls. Each mover is an AI agent, which is one copy of an AI model making its own choices. An agent holds the load at one place, and once a second it chooses to pull, hold on or let go. Nobody can talk. In the first version an agent knows only what its own grip feels, the way an ant does.</div>
     <div class="ledg-stat"><span class="ledg-num green">{grip['solved']} of {grip['n']}</span><span class="ledg-cap">runs got the load out when each agent felt only its own grip. That is at least as well as agents following the real ants' habits ({rule['solved']} of {rule['n']}), and far better than agents that pulled at random ({chance_['solved']} of {chance_['n']}).</span></div>
     <div class="ledg-sub">Then I let each agent see the whole load as well: where it was, how it moved, and where every other agent was pulling. The same colony got the load out {load['solved']} times in {load['n']}. It pushed the load into a dead end, and there most agents held still, each waiting for somebody else to move it.</div>
-    <div class="ledg-sub"><b>Then the twist.</b> I gave the agents that felt only their grip the same instructions in other words, with every fact kept. They stalled too, {rw['grip']['solved']} times in {rw['grip']['n']}. What decided the outcome was how often the agents pulled, not how much they could see.</div>
+    <div class="ledg-sub"><b>Then the twist.</b> I gave the agents that felt only their grip the same instructions in other words, with every fact kept. They stalled too, {stalls(rw['grip'])}. What decided the outcome was how often the agents pulled, not how much they could see.</div>
   </div>
 </div></section>""")
 
