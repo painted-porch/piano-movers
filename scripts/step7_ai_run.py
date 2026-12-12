@@ -47,7 +47,8 @@ from piano_movers.ant_brain import system_prompt
 from piano_movers.board import GRIP_REGISTRATION, GRIP_TYPE, MarcusBoard
 from piano_movers.logs import stow_logs
 from piano_movers.mixed import colony_agents, mixed_batch, no_pull
-from piano_movers.model_ants import MODELS, THINKING, BudgetSpent, ModelAnts
+from piano_movers.model_ants import COLONY_WORDINGS, MODELS, THINKING, BudgetSpent, ModelAnts
+from piano_movers.robust_probe import instructions
 from piano_movers.rule_turns import dice_decide, rule_decide
 from piano_movers.states import STATES, fully_out, path_length, state_arrays
 from piano_movers.turns import TurnRunner
@@ -66,6 +67,8 @@ def main() -> int:
     parser.add_argument("--max-turns", type=int, default=1800)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
+    parser.add_argument("--wording", choices=COLONY_WORDINGS, default="original",
+                        help="the instructions' wording: the step 7 original or a paraphrase of it (robustness C2)")
     parser.add_argument("--max-tokens", type=int, default=1024)
     parser.add_argument("--thinking", choices=THINKING, default="default",
                         help="default: as shipped; disabled: answer without thinking; high: adaptive thinking at high effort")
@@ -93,7 +96,10 @@ def main() -> int:
               "max_turns": args.max_turns, "seed": args.seed, "turn_seconds": 1.0, "piano_movers": code,
               "checkout": str(args.checkout), "vision": args.vision,
               "rule_ants": args.rule_ants, "rule_kind": args.rule_kind if args.rule_ants else None,
-              "instructions_sha256": hashlib.sha256(system_prompt(args.vision).encode()).hexdigest()}
+              "wording": args.wording,
+              "instructions_sha256": hashlib.sha256(
+                  (system_prompt(args.vision) if args.wording == "original" else instructions(args.vision, args.wording))
+                  .encode()).hexdigest()}
     (args.out / "config.json").write_text(json.dumps(config, indent=2))
     key = os.environ.get("CLAUDE_API_KEY")
     for name in [k for k in os.environ if k.endswith("_API_KEY")]:
@@ -144,7 +150,7 @@ def main() -> int:
                 raise SystemExit("CLAUDE_API_KEY is not set")
             ants = ModelAnts(anthropic.Anthropic(api_key=key, timeout=120.0, max_retries=0), args.model, MODELS[args.model],
                              args.max_tokens, args.cap_usd, args.out / "brain-calls.jsonl", vision=args.vision,
-                             thinking=args.thinking)
+                             thinking=args.thinking, wording=args.wording)
             asked = ants.decide_batch
             batch = mixed_batch(asked, rule_set, rule if args.rule_kind == "dice" else no_pull(rule)) if rule_set else asked
         runner = TurnRunner(world, world_board, agents, rule, seed=args.seed, agent_boards=boards, decide_batch=batch,

@@ -132,3 +132,17 @@ class TestTurnBlocks:
             {"first": 3, "last": 4, "holders": 7.5, "seconds": 5.5},
             {"first": 5, "last": 5, "holders": 20, "seconds": 30.0},
         ]
+
+
+def test_front_page_card_closes_every_div_it_opens() -> None:
+    """The front-page card is pasted into the site's grid, so it must close the divs it opens and no others."""
+    card = (Path(__file__).resolve().parents[2] / "site" / "front-page-card.html").read_text()
+
+    assert card.count("<div") == card.count("</div>")
+
+
+def test_stalls_counts_the_runs_that_did_not_get_out() -> None:
+    """A group that got out 0 times in 3 stalled in all 3, and one that got out once in 5 stalled in 4."""
+    from page_story import stalls
+
+    assert (stalls({"solved": 0, "n": 3}), stalls({"solved": 1, "n": 5})) == ("in all 3 runs", "in 4 runs of 5")
