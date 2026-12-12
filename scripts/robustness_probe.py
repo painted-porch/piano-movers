@@ -56,7 +56,7 @@ from step4_puzzle import CONDITIONS
 from piano_movers.ant_brain import parse_action
 from piano_movers.probe import load_moments, pick, toward_opening
 from piano_movers.rescore import depth, one_second
-from piano_movers.robust_probe import Budget, instructions, message
+from piano_movers.robust_probe import Budget, TurnLogs, instructions, message
 
 RUNS = Path.home() / "marcus-experiments/piano-movers"
 STEP7, STEP8 = RUNS / "step7", RUNS / "step8"
@@ -280,12 +280,10 @@ def paired(a: dict[int, float], b: dict[int, float], seed: int = 3) -> dict[str,
 def rescore(rows: list[dict[str, Any]], by_id: dict[int, dict[str, Any]]) -> dict[str, Any]:
     """Re-score every dead-end answer on a recorded load or board moment in the simulator (step 8's method)."""
     board, load, params, _ = CONDITIONS["small, with skirt"]
-    turns: dict[str, dict[int, dict[str, Any]]] = {}
+    logs = TurnLogs(STEP7)
 
     def pair(m: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
-        run = turns.setdefault(m["run"], {json.loads(x)["turn"]: json.loads(x)
-                                          for x in (STEP7 / m["run"] / "turns.jsonl").read_text().splitlines()})
-        return run[m["turn"] - 1], run[m["turn"]]
+        return logs.pair(m["run"], m["turn"])
 
     dead = {i: m for i, m in by_id.items() if m["situation"] == DEAD_END and m["vision"] in ("load", "board")}
     held, faithful = {}, 0

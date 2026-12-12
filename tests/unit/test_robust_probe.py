@@ -2,7 +2,9 @@
 Unit tests for the robustness probe's renderings (piano_movers.robust_probe).
 """
 
+import json
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 import pytest
@@ -10,7 +12,7 @@ import pytest
 from piano_movers.ant_brain import parse_action, system_prompt, turn_prompt
 from piano_movers.ants import SMALL
 from piano_movers.geometry import ANT_SIM_SMALL, ANT_SIM_SMALL_SKIRT_LOAD
-from piano_movers.robust_probe import VISIONS, WORDINGS, arena_view, instructions, message
+from piano_movers.robust_probe import VISIONS, WORDINGS, TurnLogs, arena_view, instructions, message
 from piano_movers.world import Action, World
 
 pytestmark = pytest.mark.unit
@@ -145,3 +147,32 @@ class TestBudget:
         budget.reserve(0.9)
         budget.settle(0.9, 0.1)
         assert (round(budget.spent_usd, 6), budget.held_usd, budget.reserve(0.85)) == (0.1, 0.0, True)
+
+
+class TestTurnLogs:
+    """Test suite for reading a colony run's turn log once and reusing it."""
+
+    @staticmethod
+    def write_run(root: Path, run: str, turns: int) -> Path:
+        """Write a run folder whose ``turns.jsonl`` holds ``turns`` numbered turns."""
+        (root / run).mkdir(parents=True)
+        log = root / run / "turns.jsonl"
+        log.write_text("\n".join(json.dumps({"turn": t, "x": float(t)}) for t in range(turns)))
+        return log
+
+    def test_a_turn_and_the_one_before_it_are_returned(self, tmp_path: Path) -> None:
+        """The pair for turn 3 is turns 2 and 3."""
+        self.write_run(tmp_path, "run-a", 5)
+
+        before, after = TurnLogs(tmp_path).pair("run-a", 3)
+
+        assert (before["turn"], after["turn"]) == (2, 3)
+
+    def test_each_run_is_read_from_disk_once(self, tmp_path: Path) -> None:
+        """A second request for the same run reuses the parsed log, even after the file is gone."""
+        log = self.write_run(tmp_path, "run-a", 5)
+        logs = TurnLogs(tmp_path)
+        logs.pair("run-a", 1)
+        log.unlink()
+
+        assert logs.pair("run-a", 4)[1]["x"] == 4.0

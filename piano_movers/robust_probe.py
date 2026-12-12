@@ -28,8 +28,10 @@ Wordings
 from __future__ import annotations
 
 import copy
+import json
 import threading
 from dataclasses import fields
+from pathlib import Path
 from typing import Any
 
 from piano_movers.ant_brain import turn_prompt
@@ -294,3 +296,40 @@ class Budget:
         with self._lock:
             self.held_usd -= worst_usd
             self.spent_usd += actual_usd
+
+
+class TurnLogs:
+    """
+    Colony runs' turn logs, each read from disk once and kept.
+
+    Parameters
+    ----------
+    root : Path
+        The folder holding one folder per run, each with a ``turns.jsonl``.
+    """
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self._runs: dict[str, dict[int, dict[str, Any]]] = {}
+
+    def pair(self, run: str, turn: int) -> tuple[dict[str, Any], dict[str, Any]]:
+        """
+        Return a turn and the turn before it.
+
+        Parameters
+        ----------
+        run : str
+            The run folder's name.
+        turn : int
+            The turn wanted.
+
+        Returns
+        -------
+        tuple[dict[str, Any], dict[str, Any]]
+            Turn ``turn - 1`` and turn ``turn``, as recorded.
+        """
+        if run not in self._runs:
+            lines = (self.root / run / "turns.jsonl").read_text().splitlines()
+            self._runs[run] = {row["turn"]: row for row in (json.loads(x) for x in lines if x.strip())}
+        rows = self._runs[run]
+        return rows[turn - 1], rows[turn]
