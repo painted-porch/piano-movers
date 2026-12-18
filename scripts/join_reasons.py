@@ -28,7 +28,7 @@ def main() -> int:
     parser.add_argument("out", type=Path)
     args = parser.parse_args()
     runs = sorted(p.parent.parent for p in args.root.rglob("data/marcus.db") if (p.parent.parent / "brain-calls.jsonl").is_file())
-    totals = {"runs": 0, "marks": 0, "marks_with_reason": 0, "matched_by_turn": 0, "matched_by_order": 0,
+    totals = {"runs": 0, "marks": 0, "marks_with_reason": 0, "turns_disagreeing": 0, "acting_rounds": 0, "board_turns_with_model_marks": 0,
               "marks_without_call": 0, "calls_with_an_action": 0,
               "calls_with_an_action_but_no_mark": 0, "all_files_unchanged": True}
     per_run = []
@@ -41,10 +41,10 @@ def main() -> int:
                 sink.write(json.dumps(row) + "\n")
         (dest / "summary.json").write_text(json.dumps(summary, indent=1))
         per_run.append({"run": str(run.relative_to(args.root)), **{k: summary[k] for k in (
-            "marks", "marks_with_reason", "matched_by_turn", "matched_by_order", "marks_without_call", "calls_with_an_action", "calls_with_an_action_but_no_mark",
+            "marks", "marks_with_reason", "turns_disagreeing", "acting_rounds", "board_turns_with_model_marks", "marks_without_call", "calls_with_an_action", "calls_with_an_action_but_no_mark",
             "files_unchanged")}})
         totals["runs"] += 1
-        for key in ("marks", "marks_with_reason", "matched_by_turn", "matched_by_order", "marks_without_call", "calls_with_an_action",
+        for key in ("marks", "marks_with_reason", "turns_disagreeing", "acting_rounds", "board_turns_with_model_marks", "marks_without_call", "calls_with_an_action",
                     "calls_with_an_action_but_no_mark"):
             totals[key] += summary[key]
         totals["all_files_unchanged"] = totals["all_files_unchanged"] and summary["files_unchanged"]

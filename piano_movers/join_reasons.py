@@ -6,7 +6,7 @@ marcus #1109) keep every action in the kernel's ``data/marcus.db`` with its
 ``why`` empty ("Not specified"), and each model ant's reason only in the
 runner's ``brain-calls.jsonl``. This reads both, read-only (SQLite's immutable
 mode), and returns every action mark beside the reason the ant gave for it,
-matched by ant and turn. The two files are fingerprinted before and after so a
+matched by aligning the call log's rounds with the board's turns. The two files are fingerprinted before and after so a
 caller can show they did not change.
 """
 
@@ -59,8 +59,7 @@ def join_run(run: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
     tuple[list[dict[str, Any]], dict[str, Any]]
         The marks in board order, each with ``decision_id``, ``timestamp``, ``subject``, ``agent``, ``turn``,
         ``kind``, ``angle_deg``, ``reason`` (empty when no call matched), ``source`` ("model call" or "no model
-        call"), ``matched_by`` ("turn", "order" or none), ``call_turn``, and the call's ``model`` and full
-        ``answer``; and a summary with the counts, the files'
+        call"), ``call_turn``, and the call's ``model`` and full ``answer``; and a summary with the counts, the files'
         SHA-256 before and after, and ``files_unchanged``.
     """
     db, log = run / "data" / "marcus.db", run / "brain-calls.jsonl"
@@ -77,50 +76,53 @@ def join_run(run: Path) -> tuple[list[dict[str, Any]], dict[str, Any]]:
         what = str(opinion.get("what") or "")
         if what.startswith(ACT_PREFIX):
             marks.append((opinion, json.loads(what.removeprefix(ACT_PREFIX))))
-    # Match by ant and turn where the call chose the same action; some early runs numbered turns differently in
-    # the call log, so whatever is left is matched in order, ant by ant, again only where the actions agree.
-    paired: dict[int, tuple[tuple[str, int], str]] = {}
-    used: set[tuple[str, int]] = set()
+    # The model brain numbers its own rounds and is asked only when some ant holds the load; the board numbers
+    # every world turn. So the call log's turns can lag the board's. Each round in which some call chose an action
+    # posted its marks on exactly one board turn, in order, so the k-th such round pairs with the k-th board turn
+    # that holds a model ant's mark. A mark takes a reason only from its own ant's call in the paired round, and
+    # only when that call chose the same action.
+    model_agents = {agent for agent, _ in calls}
+    rounds: dict[int, dict[str, dict[str, Any]]] = {}
+    for (agent, turn), call in calls.items():
+        rounds.setdefault(turn, {})[agent] = call
+    acting_rounds = sorted(r for r, by_agent in rounds.items() if any(c.get("action") for c in by_agent.values()))
+    model_turns = sorted({int(m["turn"]) for _, m in marks if str(m["agent"]) in model_agents})
+    paired_round = dict(zip(model_turns, acting_rounds))
+    turns_disagreeing = 0
+    by_turn: dict[int, list[int]] = {}
     for n, (_, mark) in enumerate(marks):
-        key = (str(mark["agent"]), int(mark["turn"]))
-        call = calls.get(key)
-        if call is not None and _same_action(call, mark):
-            paired[n] = (key, "turn")
-            used.add(key)
-    left_calls: dict[str, list[tuple[str, int]]] = {}
-    for key in sorted(calls, key=lambda k: (k[0], k[1])):
-        if key not in used and calls[key].get("action"):
-            left_calls.setdefault(key[0], []).append(key)
-    nxt: dict[str, int] = {}
-    for n, (_, mark) in sorted(enumerate(marks), key=lambda item: (str(item[1][1]["agent"]), int(item[1][1]["turn"]))):
-        agent = str(mark["agent"])
-        if n in paired or agent not in left_calls:
-            continue
-        queue, i = left_calls[agent], nxt.get(agent, 0)
-        if i < len(queue) and _same_action(calls[queue[i]], mark):
-            paired[n] = (queue[i], "order")
-            used.add(queue[i])
-            nxt[agent] = i + 1
+        by_turn.setdefault(int(mark["turn"]), []).append(n)
+    chosen: dict[int, dict[str, Any]] = {}
+    used: set[tuple[str, int]] = set()
+    for turn, round_ in paired_round.items():
+        disagreed = 0
+        for n in by_turn.get(turn, []):
+            mark = marks[n][1]
+            in_round = rounds[round_].get(str(mark["agent"]))
+            if in_round is not None and _same_action(in_round, mark):
+                chosen[n] = in_round
+                used.add((str(mark["agent"]), round_))
+            elif str(mark["agent"]) in model_agents:
+                disagreed += 1
+        turns_disagreeing += disagreed > 0
     rows: list[dict[str, Any]] = []
     for n, (opinion, mark) in enumerate(marks):
-        match = paired.get(n)
-        call = calls[match[0]] if match else None
+        found = chosen.get(n)
         rows.append({"decision_id": opinion.get("decision_id"), "timestamp": opinion.get("timestamp"),
                      "subject": opinion.get("subject"), "agent": str(mark["agent"]), "turn": int(mark["turn"]),
                      "kind": mark["kind"], "angle_deg": mark["angle_deg"],
-                     "reason": answer_reason(str(call.get("answer") or "")) if call else "",
-                     "source": "model call" if call else "no model call",
-                     "matched_by": match[1] if match else None,
-                     "call_turn": match[0][1] if match else None,
-                     "model": call.get("model") if call else None,
-                     "answer": call.get("answer") if call else None})
+                     "reason": answer_reason(str(found.get("answer") or "")) if found else "",
+                     "source": "model call" if found else "no model call",
+                     "call_turn": int(found["turn"]) if found else None,
+                     "model": found.get("model") if found else None,
+                     "answer": found.get("answer") if found else None})
     matched = used
     rows.sort(key=lambda r: (str(r["timestamp"]), str(r["decision_id"])))
     after = {"marcus.db": _sha256(db), "brain-calls.jsonl": _sha256(log)}
     acted = {k for k, c in calls.items() if c.get("action")}
     summary = {"run": str(run), "marks": len(rows), "marks_with_reason": sum(1 for r in rows if r["reason"]),
-               "matched_by_turn": sum(1 for r in rows if r["matched_by"] == "turn"),
-               "matched_by_order": sum(1 for r in rows if r["matched_by"] == "order"),
+               "acting_rounds": len(acting_rounds), "board_turns_with_model_marks": len(model_turns),
+               "turns_disagreeing": turns_disagreeing,
                "marks_without_call": sum(1 for r in rows if r["source"] == "no model call"),
                "calls": len(calls), "calls_with_an_action": len(acted),
                "calls_with_an_action_but_no_mark": len(acted - matched),
