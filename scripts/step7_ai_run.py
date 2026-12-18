@@ -67,6 +67,9 @@ def main() -> int:
     parser.add_argument("--max-turns", type=int, default=1800)
     parser.add_argument("--seed", type=int, default=1)
     parser.add_argument("--vision", choices=("grip", "load", "board"), default="grip")
+    parser.add_argument("--progress-why", action="store_true",
+                        help="send each ant's reason as report_task_progress's why (kernel contract 2.3.0 or later, "
+                             "issue #1109); the reason is in the action mark's text either way")
     parser.add_argument("--wording", choices=COLONY_WORDINGS, default="original",
                         help="the instructions' wording: the step 7 original or a paraphrase of it (robustness C2)")
     parser.add_argument("--max-tokens", type=int, default=1024)
@@ -131,7 +134,8 @@ def main() -> int:
             client = MarcusMCPClient(srv.url, timeout=300)
             if not client.connect():
                 raise SystemExit(f"{agent} could not connect: {client.last_error}")
-            boards[agent] = MarcusBoard(client, seeded.project_id, log=calls.append)
+            boards[agent] = MarcusBoard(client, seeded.project_id, log=calls.append,
+                                        progress_why=args.progress_why)
             boards[agent].register(agent)
         world = World(load, params, seed=args.seed, board=board_geom,
                       start=(board_geom.slit1 / 2, board_geom.breadth / 2, 0.0))

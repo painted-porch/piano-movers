@@ -13,6 +13,7 @@ thing; :data:`SYSTEM` is fingerprinted into each run's record.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from piano_movers.world import Action, GripSense
 
@@ -142,6 +143,37 @@ def turn_prompt(sense: GripSense) -> str:
     lines.extend(_view_lines(sense))
     lines.append("What do you do for the next second?")
     return "\n".join(lines)
+
+
+#: The most of an answer's reason kept on the board, in characters; a longer reason is cut with an ellipsis.
+REASON_LIMIT = 600
+
+
+def answer_reason(text: str) -> str:
+    """
+    Return the reason in a model's answer: everything before its last ``ACTION:`` line, on one line.
+
+    Parameters
+    ----------
+    text : str
+        The model's answer.
+
+    Returns
+    -------
+    str
+        The reason, whitespace collapsed and cut to :data:`REASON_LIMIT` characters; empty when the answer
+        gives none.
+    """
+    matches = list(_ACTION.finditer(text))
+    before = text[: matches[-1].start()] if matches else text
+    reason = " ".join(before.split())
+    return reason if len(reason) <= REASON_LIMIT else reason[: REASON_LIMIT - 1].rstrip() + "…"
+
+
+def action_with_reason(text: str) -> Action | None:
+    """Return the action an answer chose, carrying the answer's reason, or ``None`` if it named none."""
+    action = parse_action(text)
+    return None if action is None else replace(action, why=answer_reason(text))
 
 
 def parse_action(text: str) -> Action | None:

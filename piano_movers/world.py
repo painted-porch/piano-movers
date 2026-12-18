@@ -27,7 +27,7 @@ knocking-off near walls are the colony's own, reused unchanged.
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 import numpy as np
@@ -89,10 +89,15 @@ class Action:
     angle_deg : float
         For a pull, the direction in degrees counter-clockwise from straight
         out of the load; limited to plus or minus 52.
+    why : str
+        The ant's reason, as a model ant stated it; empty for a rule ant. It is
+        recorded on the board and never changes what the world does, so two
+        actions differing only in reason compare equal.
     """
 
     kind: str
     angle_deg: float = 0.0
+    why: str = field(default="", compare=False)
 
     def __post_init__(self) -> None:
         if self.kind not in ("pull", "hold", "let_go"):

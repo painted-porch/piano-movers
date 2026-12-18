@@ -21,7 +21,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
-from piano_movers.ant_brain import parse_action, system_prompt, turn_prompt
+from piano_movers.ant_brain import action_with_reason, system_prompt, turn_prompt
 from piano_movers.robust_probe import instructions
 from piano_movers.world import Action, GripSense
 
@@ -161,7 +161,7 @@ class ModelAnts:
         text = "".join(str(getattr(b, "text", "")) for b in reply.content if getattr(b, "type", "") == "text")
         tin, tout = int(reply.usage.input_tokens), int(reply.usage.output_tokens)
         usd = (tin * self.price[0] + tout * self.price[1]) / 1e6
-        action = parse_action(text)
+        action = action_with_reason(text)
         with self._lock:
             self.spent += usd
             self.calls += 1

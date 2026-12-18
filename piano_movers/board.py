@@ -94,15 +94,19 @@ def decode_felt(text: str) -> Felt:
 
 
 def encode_posted(posted: Posted) -> str:
-    """Return an action mark as the text a board stores."""
-    return ACT_PREFIX + json.dumps({"agent": posted.agent, "turn": posted.turn, "kind": posted.action.kind,
-                       "angle_deg": posted.action.angle_deg})
+    """Return an action mark as the text a board stores, with the ant's reason when it gave one."""
+    data: dict[str, Any] = {"agent": posted.agent, "turn": posted.turn, "kind": posted.action.kind,
+                            "angle_deg": posted.action.angle_deg}
+    if posted.action.why:
+        data["why"] = posted.action.why
+    return ACT_PREFIX + json.dumps(data)
 
 
 def decode_posted(text: str) -> Posted:
     """Return an action mark from its stored text."""
     data = json.loads(text.removeprefix(ACT_PREFIX))
-    return Posted(str(data["agent"]), int(data["turn"]), Action(str(data["kind"]), float(data["angle_deg"])))
+    return Posted(str(data["agent"]), int(data["turn"]),
+                  Action(str(data["kind"]), float(data["angle_deg"]), why=str(data.get("why") or "")))
 
 
 class MemoryBoard:
@@ -183,11 +187,16 @@ class MarcusBoard:
         The agent id the world posts felt marks and opens cards under.
     log : Callable or None
         Receives one record per call: tool, milliseconds, ok.
+    progress_why : bool
+        Send each action's reason as ``why`` on ``report_task_progress``, so the kernel stores it as the marker's
+        reason. Only a kernel with contract 2.3.0 or later takes that argument (issue #1109); the reason is in
+        the mark's own text either way.
     """
 
     def __init__(self, client: ToolClient, project_id: str, world_id: str = "world",
-                 log: Callable[[dict[str, Any]], None] | None = None) -> None:
+                 log: Callable[[dict[str, Any]], None] | None = None, progress_why: bool = False) -> None:
         self.client, self.project_id, self.world_id, self.log = client, project_id, world_id, log
+        self.progress_why = progress_why
         self.opened = 0
 
     def _call(self, tool: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -259,6 +268,8 @@ class MarcusBoard:
                                 "subject": f"act.{grip.place}", "observation": encode_posted(posted)}
         if grip.lease_epoch is not None:
             args["lease_epoch"] = grip.lease_epoch
+        if self.progress_why and posted.action.why:
+            args["why"] = posted.action.why
         self._call("report_task_progress", args)
 
     def read_actions(self, places: list[int]) -> dict[int, Posted]:
